@@ -11,6 +11,13 @@ const result = await get("session");
 assert.equal(result.status, 200);
 assert.match(result.headers.get("set-cookie"), /HttpOnly/);
 const { items } = await result.json();
+const updates = await get("session?mode=updates");
+assert.equal(updates.headers.get("cache-control"), "no-store");
+assert.deepEqual(await updates.json(), {
+  items: [],
+  notifications: [],
+  profile: null,
+});
 assert.equal((await (await get("categories")).json()).categories.length, 30);
 const groups = await (await get("budget")).json();
 assert.equal(groups.length, 5);

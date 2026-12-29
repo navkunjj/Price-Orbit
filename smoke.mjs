@@ -172,6 +172,31 @@ try {
   await p.getByText("Save alert", { exact: true }).click();
   await p.waitForTimeout(400);
   assert.equal(profile.alerts.length, 1);
+  await goto("/profile");
+  await p.getByText("Price alerts (1)").waitFor();
+  await p.route(
+    "**/api/session?mode=updates",
+    (route) => route.fulfill({ status: 503, json: {} }),
+    { times: 2 },
+  );
+  const reconnect = async () => {
+    const response = p.waitForResponse(
+      (r) => r.url().endsWith("/session?mode=updates"),
+      { timeout: 5000 },
+    );
+    await p.evaluate(() => window.dispatchEvent(new Event("online")));
+    await (await response).finished();
+    await p.waitForTimeout(100);
+  };
+  const delayed = p.getByText(/Price alert updates are delayed/);
+  await reconnect();
+  assert.equal(await delayed.count(), 0);
+  await reconnect();
+  await delayed.waitFor({ timeout: 3000 });
+  assert.equal(await p.getByRole("alert").count(), 0);
+  await reconnect();
+  await delayed.waitFor({ state: "hidden", timeout: 3000 });
+  assert.equal(await p.getByText("Price alerts (1)").count(), 1);
   await goto("/admin");
   await p.locator("input[type=password]").fill("test");
   await p.getByText("Open dashboard").click();

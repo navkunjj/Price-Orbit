@@ -391,7 +391,8 @@ export function Creators() {
   );
 }
 export function Saved({ profile = false }: { profile?: boolean }) {
-  const { alerts, setAlerts, pick, saved, recent, edit, view } = useShop();
+  const { alertsDelayed, alerts, setAlerts, pick, saved, recent, edit, view } =
+    useShop();
   return (
     <section>
       <h1>{profile ? "Your local profile" : "Wishlist"}</h1>
@@ -410,6 +411,11 @@ export function Saved({ profile = false }: { profile?: boolean }) {
         Targets are saved for this browser. Connected listings trigger in-app
         notifications.
       </p>
+      {alertsDelayed && alerts.some((a) => a.enabled) && (
+        <p role="status">
+          Price alert updates are delayed. Retrying automatically.
+        </p>
+      )}
       {alerts.map((a) => {
         const p = pick([a.id])[0];
         return (

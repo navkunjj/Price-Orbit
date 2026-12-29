@@ -327,13 +327,28 @@ routes.get("/session", async (req, res) => {
     .sort({ time: -1 })
     .limit(15)
     .toArray();
-  const pinned = await inventory
-    .find({
-      ...active(),
-      id: { $in: [...keys, ...notifications.map((n) => n.product)] },
-    })
-    .toArray();
+  const pinned =
+    !keys.length && !notifications.length
+      ? []
+      : await inventory
+          .find({
+            ...active(),
+            id: { $in: [...keys, ...notifications.map((n) => n.product)] },
+          })
+          .toArray();
   const visible = new Set(pinned.map((p) => p.id));
+  const profile = user
+    ? {
+        saved: user.saved.filter((k) => visible.has(k)),
+        alerts: user.alerts.filter((a) => visible.has(a.id)),
+      }
+    : null;
+  const updates = {
+    profile,
+    notifications: notifications.filter((n) => visible.has(n.product)),
+  };
+  if (req.query.mode === "updates")
+    return res.json({ ...updates, items: pinned.map(publicItem) });
   const items = (await list({ limit: 40 })).items;
   const representatives = await inventory
     .aggregate<Item>([
@@ -343,20 +358,13 @@ routes.get("/session", async (req, res) => {
       { $replaceRoot: { newRoot: "$p" } },
     ])
     .toArray();
-  const profile = user
-    ? {
-        saved: user.saved.filter((k) => visible.has(k)),
-        alerts: user.alerts.filter((a) => visible.has(a.id)),
-      }
-    : null;
   res.json({
     items: [
       ...items,
       ...pinned.map(publicItem),
       ...representatives.map(publicItem),
     ],
-    notifications: notifications.filter((n) => visible.has(n.product)),
-    profile,
+    ...updates,
     configuration: configuration(),
   });
 });

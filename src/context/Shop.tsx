@@ -24,6 +24,7 @@ function useShopState() {
     [loaded, finish] = useState(false),
     [brands, brandList] = useState<string[]>([]),
     [notifications, notify] = useState<Notice[]>([]),
+    [alertsDelayed, delayAlerts] = useState(false),
     [error, warn] = useState("");
   const [compared, compare] = useStored<number[]>("compared", []),
     [recent, view] = useStored<number[]>("recent", []),
@@ -53,6 +54,7 @@ function useShopState() {
     set(Array.from(new Map(data.items.map((p) => [p.id, p])).values()));
     enable(data.configuration);
     finish(true);
+    delayAlerts(false);
     notify(data.notifications);
     if (data.profile) update(data.profile);
     else update({ saved: [], alerts: [] });
@@ -89,14 +91,45 @@ function useShopState() {
   }
   useEffect(() => {
     sync(true).catch(() => fail(true));
-    const timer = setInterval(() => {
-      if (!document.hidden)
-        pending.current
-          .then(() => sync())
-          .catch(() => warn("Could not check price alerts."));
-    }, 60000);
-    return () => clearInterval(timer);
   }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    let stopped = false,
+      failures = 0,
+      busy = false;
+    async function refresh() {
+      if (document.hidden || !navigator.onLine || busy) return;
+      busy = true;
+      const version = revision.current;
+      try {
+        await pending.current;
+        if (stopped || version !== revision.current) return;
+        const { data } = await api.get<
+          Pick<State, "profile" | "notifications" | "items">
+        >("/session", { params: { mode: "updates" } });
+        if (stopped || version !== revision.current) return;
+        merge(data.items);
+        update(data.profile ?? { saved: [], alerts: [] });
+        notify(data.notifications);
+        failures = 0;
+        delayAlerts(false);
+      } catch {
+        if (!stopped && version === revision.current && ++failures >= 2)
+          delayAlerts(true);
+      } finally {
+        busy = false;
+      }
+    }
+    const timer = setInterval(refresh, 60000);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [loaded]);
   async function dismiss() {
     try {
       await api.post("/read", { ids: notifications.map((n) => n._id) });
@@ -125,6 +158,7 @@ function useShopState() {
     target,
     edit,
     notifications,
+    alertsDelayed,
     dismiss,
     configuration,
     loaded,
