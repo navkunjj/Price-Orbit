@@ -1,3 +1,4 @@
+import { usePageMetadata } from "@/hooks/usePageMetadata";
 import Admin from "@/pages/Admin";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Routes, Route, useLocation } from "react-router-dom";
@@ -40,7 +41,7 @@ function Loader() {
             width="58"
             alt=""
           />
-          <TextScramble>Creator Pick</TextScramble>
+          <TextScramble>PikMyGadget</TextScramble>
           <motion.i
             initial={{ scaleX: 0 }}
             animate={{ scaleX: 1 }}
@@ -55,6 +56,7 @@ export default function App() {
   const { pathname } = useLocation(),
     { dark, failed, loaded, items, show, edit, notifications, dismiss, error } =
       useShop();
+  usePageMetadata(pathname, items);
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
@@ -65,7 +67,7 @@ export default function App() {
   }, [pathname]);
   const skeleton = (
     <div className="skeleton" role="status">
-      Loading products…
+      Loading PikMyGadget…
     </div>
   );
   return (
@@ -100,7 +102,7 @@ export default function App() {
       >
         {failed ? (
           <section>
-            Couldn’t load the catalog. Check the API and MongoDB connection.{" "}
+            PikMyGadget couldn’t load the catalog. Please try again.{" "}
             <button onClick={() => location.reload()}>Retry</button>
           </section>
         ) : !loaded ? (
@@ -139,7 +141,7 @@ export default function App() {
             <Logo />
             <Link to="/explore">Explore</Link>
             <Link to="/compare">Compare</Link>
-            <Link to="/creators">Creator Picks</Link>
+            <Link to="/creators">Gear Guides</Link>
             <Link to="/wishlist">Wishlist</Link>
           </div>
           <p>
@@ -150,7 +152,7 @@ export default function App() {
             Creator reviews link to YouTube. We may earn a commission from
             purchases through affiliate links.
           </p>
-          <p>© 2026 Creator Pick · India</p>
+          <p>© {new Date().getFullYear()} PikMyGadget · India</p>
         </div>
       </footer>
     </>

@@ -18,6 +18,16 @@ try {
   };
   await goto("/");
   await p.locator(".loader").waitFor({ state: "hidden" });
+  assert.equal(await p.title(), "PikMyGadget | Discover Tech. Shop Smart.");
+  for (const selector of ["header .logo", "footer .logo"])
+    assert.equal(await p.locator(selector).textContent(), "PikMyGadget");
+  assert.equal(
+    await p.locator('meta[property="og:site_name"]').getAttribute("content"),
+    "PikMyGadget",
+  );
+  await p
+    .getByRole("heading", { name: "Discover Tech. Shop Smart." })
+    .waitFor();
   await p.locator(".large input").fill("Sony");
   await p.locator(".large button.primary").click();
   await p.locator(".filters").waitFor();

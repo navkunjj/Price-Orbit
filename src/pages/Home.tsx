@@ -195,13 +195,13 @@ export default function Home() {
         </div>
         <div className="copy">
           <div className="eyebrow">
-            <Sparkles size={16} fill="currentColor" /> Creator-curated tech
+            <Sparkles size={16} fill="currentColor" /> PikMyGadget
           </div>
-          <h1>
-            <TextEffect>Discover smarter.</TextEffect>
+          <h1 aria-label="Discover Tech. Shop Smart.">
+            <TextEffect>Discover Tech.</TextEffect>
             <br />
             <em>
-              <TextScramble>Buy better.</TextScramble>
+              <TextScramble>Shop Smart.</TextScramble>
               <svg
                 width="44"
                 height="48"
@@ -216,8 +216,8 @@ export default function Home() {
             </em>
           </h1>
           <p>
-            Compare prices, explore creator picks, and find the best deals on
-            tech across India.
+            Compare prices across Indian stores, explore gear guides and get
+            alerts when prices drop.
           </p>
           <Search hero />
           <div className="popular">
@@ -283,7 +283,7 @@ export default function Home() {
           <BudgetSections />
           <section>
             <div className="row">
-              <h2>Creator picks</h2>
+              <h2>Gear Guides</h2>
               <More to="/creators" />
             </div>
             <Kits ids={[0, 1, 2]} />

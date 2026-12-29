@@ -146,7 +146,7 @@ export default function Admin() {
   return (
     <section className="admin">
       <div className="row">
-        <h1>Catalog admin</h1>
+        <h1>PikMyGadget catalog admin</h1>
         {data && (
           <button
             className="outlineBtn"
@@ -207,7 +207,7 @@ export default function Admin() {
                 "data:text/csv;charset=utf-8," +
                 encodeURIComponent(template + "\n")
               }
-              download="price-orbit-offers.csv"
+              download="pikmygadget-offers.csv"
             >
               Download CSV template ↓
             </a>

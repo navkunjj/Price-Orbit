@@ -189,7 +189,7 @@ if (!process.env.VERCEL) {
   await setup();
   app.listen(Number(process.env.PORT || 5000), "127.0.0.1", () =>
     console.log(
-      "Creator Pick API ready.",
+      "PikMyGadget API ready.",
       config.key ? "" : "SerpApi key missing. Imports disabled.",
     ),
   );

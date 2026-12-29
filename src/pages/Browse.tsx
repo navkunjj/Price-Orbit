@@ -353,7 +353,7 @@ export function Browse({ deals = false }: { deals?: boolean }) {
 export function Missing() {
   return (
     <section>
-      <h2>Page unavailable</h2>
+      <h2>Page unavailable on PikMyGadget</h2>
       <Link className="more" to="/">
         Return home
       </Link>
@@ -366,7 +366,7 @@ export function Creators() {
   if (id === undefined)
     return (
       <section>
-        <h1>Creator picks</h1>
+        <h1>Gear Guides</h1>
         <p>Explore setups built from current catalog listings.</p>
         <Kits />
       </section>
@@ -377,7 +377,7 @@ export function Creators() {
   return (
     <section>
       <Link to="/creators" className="more">
-        ← Creator picks
+        ← Gear Guides
       </Link>
       <h1>{c.title}</h1>
       <h3>

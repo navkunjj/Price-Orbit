@@ -1,4 +1,8 @@
-# Creator Pick
+# PikMyGadget
+
+**Discover Tech. Shop Smart.**
+
+PikMyGadget (PMG) helps shoppers in India compare gadget prices, track price changes and save products. The package identifier is `pikmygadget`.
 
 The storefront reads Indian technology offers from MongoDB. No example products are seeded. A new database shows an empty catalog until its first successful import. The original collections are untouched and ignored. The active collections have a shopping prefix. This avoids associating old placeholder IDs with unrelated products.
 
@@ -34,7 +38,7 @@ This starts Express on 127.0.0.1 port 5000 and Vite on port 5173. For separate t
 
 ## Daily catalog growth
 
-With PRODUCT_IMPORT_ENABLED and DAILY_IMPORT_ENABLED enabled, the API checks for a daily run at startup and every 30 minutes from 9 AM India time. The standalone command `npm run import:daily` uses the same MongoDB run record. On the configured Windows machine the **Creator Pick Daily Import** task runs at 9 AM local time with the user signed in. It needs internet access and MongoDB. The storefront can be closed. To pause both paths, set DAILY_IMPORT_ENABLED=false and restart the API.
+With PRODUCT_IMPORT_ENABLED and DAILY_IMPORT_ENABLED enabled, the API checks for a daily run at startup and every 30 minutes from 9 AM India time. The standalone command `npm run import:daily` uses the same MongoDB run record. On the configured Windows machine the existing `Creator Pick Daily Import` task runs at 9 AM local time with the user signed in. It needs internet access and MongoDB. The storefront can be closed. To pause both paths, set DAILY_IMPORT_ENABLED=false and restart the API.
 
 The current installation limits automatic runs to eight searches per day, paced against the free balance and renewal date. The shared ceiling is ten searches per UTC day and 245 per UTC month, with five searches reserved. IMPORT_LAUNCH_LIMIT applies only on IMPORT_LAUNCH_DATE in UTC. The importer rotates categories and queries, pauses when the active count reaches CATALOG_TARGET and resumes after listings expire. A final batch can overshoot the target. The 720-hour cache means counts may fall as older listings expire.
 

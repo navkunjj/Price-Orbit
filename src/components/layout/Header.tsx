@@ -30,9 +30,9 @@ export const matches = (p: Product, q: string) =>
     );
 export function Logo() {
   return (
-    <Link to="/" className="logo">
+    <Link to="/" className="logo" aria-label="PikMyGadget home">
       <img width="37" src="/mark.svg" alt="" />
-      Creator<span>Pick</span>
+      PikMy<span>Gadget</span>
     </Link>
   );
 }
@@ -121,7 +121,7 @@ export function Header() {
       <div className="wrap row">
         <Logo />
         <nav className={open ? "expanded" : ""}>
-          {["Home", "Explore", "Categories", "Creator Picks", "Deals"].map(
+          {["Home", "Explore", "Categories", "Gear Guides", "Deals"].map(
             (s, i) => (
               <NavLink
                 key={s}
