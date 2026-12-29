@@ -1,8 +1,8 @@
 import axios from "axios";
 import { Agent } from "node:https";
 import { getCACertificates } from "node:tls";
-import { config, Problem } from "./config";
-import { object, rows, str, type Row } from "./normalize";
+import { config, Problem } from "./config.js";
+import { object, rows, str, type Row } from "./normalize.js";
 export type Params = Record<string, string>;
 export interface Provider {
   account(): Promise<Row>;

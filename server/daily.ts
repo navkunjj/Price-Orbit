@@ -1,5 +1,5 @@
-import { close, expire, init } from "./db";
-import { dailyImport } from "./importer";
+import { close, expire, init } from "./db.js";
+import { dailyImport } from "./importer.js";
 
 try {
   await init();

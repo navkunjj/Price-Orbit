@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { stores } from "../src/data/catalog";
-import type { Product, RetailerOffer } from "../src/types";
-import { supported } from "./queries";
+import { stores } from "../src/data/catalog.js";
+import type { Product, RetailerOffer } from "../src/types/index.js";
+import { supported } from "./queries.js";
 export type Row = Record<string, unknown>;
 export const object = (v: unknown): Row =>
   typeof v === "object" && v && !Array.isArray(v) ? (v as Row) : {};

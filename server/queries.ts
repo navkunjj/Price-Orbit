@@ -1,4 +1,4 @@
-import { categories } from "../src/data/catalog";
+import { categories } from "../src/data/catalog.js";
 // First column is an inclusion test. The other columns are independent queries, not offsets.
 const rules: [RegExp, ...string[]][] = [
   [

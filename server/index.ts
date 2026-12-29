@@ -1,7 +1,7 @@
-import { config, Problem } from "./config";
+import { config, Problem } from "./config.js";
 import cors from "cors";
-import { routes } from "./routes";
-import { setup } from "./importer";
+import { routes } from "./routes.js";
+import { setup, dailyImport } from "./importer.js";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
@@ -11,19 +11,23 @@ import { z } from "zod";
 import { ObjectId } from "mongodb";
 import {
   init,
+  expire,
   inventory,
   profiles,
   checkAlerts,
   active,
   publicItem,
   notices,
-} from "./db";
+} from "./db.js";
 
 const app = express();
+if (process.env.VERCEL) app.set("trust proxy", 1);
 app.use(
   helmet(),
   cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:5173",
+    origin: process.env.VERCEL
+      ? false
+      : process.env.FRONTEND_URL || "http://localhost:5173",
     credentials: true,
   }),
   express.json({ limit: "32kb" }),
@@ -55,6 +59,14 @@ app.use((req, res, next) => {
   }
   res.locals.owner = createHash("sha256").update(key).digest("hex");
   next();
+});
+app.get("/api/cron/daily", async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.get("authorization") !== "Bearer " + secret)
+    return res.sendStatus(401);
+  await expire();
+  const result = await dailyImport();
+  res.json(result ?? { skipped: true });
 });
 app.use("/api", routes);
 const id = z.number().int().nonnegative().safe();
@@ -166,18 +178,19 @@ const handler: express.ErrorRequestHandler = (err, _req, res, next) => {
     return res.status(err.status).json({ error: err.message });
   if (err instanceof z.ZodError || err instanceof SyntaxError)
     return res.status(400).json({ error: "Invalid request parameters." });
-  res
-    .status(503)
-    .json({
-      error: "Service unavailable. Check MongoDB or provider configuration.",
-    });
+  res.status(503).json({
+    error: "Service unavailable. Check MongoDB or provider configuration.",
+  });
 };
 app.use(handler);
-await init();
-await setup();
-app.listen(Number(process.env.PORT || 5000), "127.0.0.1", () =>
-  console.log(
-    "Creator Pick API ready.",
-    config.key ? "" : "SerpApi key missing. Imports disabled.",
-  ),
-);
+export default app;
+if (!process.env.VERCEL) {
+  await init();
+  await setup();
+  app.listen(Number(process.env.PORT || 5000), "127.0.0.1", () =>
+    console.log(
+      "Creator Pick API ready.",
+      config.key ? "" : "SerpApi key missing. Imports disabled.",
+    ),
+  );
+}

@@ -1,9 +1,9 @@
-import "./config";
+import "./config.js";
 import { MongoClient } from "mongodb";
 import { getCACertificates } from "node:tls";
-import type { Product, PriceAlert } from "../src/types";
-import { config } from "./config";
-import { ranked, type Candidate } from "./normalize";
+import type { Product, PriceAlert } from "../src/types/index.js";
+import { config } from "./config.js";
+import { ranked, type Candidate } from "./normalize.js";
 
 const client = new MongoClient(
   process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/creatorpick",

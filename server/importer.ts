@@ -1,9 +1,9 @@
 import cron from "node-cron";
 import { randomUUID } from "node:crypto";
-import { config, configuration, Problem } from "./config";
-import { inventory, db, record, active, expire } from "./db";
-import { normalize, digest, object, str, type Row } from "./normalize";
-import { queries, supported } from "./queries";
+import { config, configuration, Problem } from "./config.js";
+import { inventory, db, record, active, expire } from "./db.js";
+import { normalize, digest, object, str, type Row } from "./normalize.js";
+import { queries, supported } from "./queries.js";
 import {
   serp,
   shopping,
@@ -12,7 +12,7 @@ import {
   storeRows,
   type Params,
   type Provider,
-} from "./providers";
+} from "./providers.js";
 type Mode = "import" | "refresh";
 type RequestLog = {
   at: Date;
