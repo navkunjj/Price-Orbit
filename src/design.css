@@ -1165,3 +1165,146 @@ th .photo {
 #offers {
   scroll-margin-top: 24px;
 }
+
+.priceBox {
+  margin: 18px 0;
+  background: var(--soft);
+  border-radius: 18px;
+  padding: 16px;
+}
+.priceChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.priceChips strong {
+  margin: 0 6px;
+}
+.priceChips button {
+  padding: 9px 13px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+.priceChips button:is(:hover, [aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--light);
+  border-color: var(--orange);
+  color: var(--accent);
+}
+.customPrice {
+  display: grid;
+  grid-template-columns: minmax(0, 180px) minmax(0, 180px) 1fr;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.customPrice input {
+  margin-top: 6px;
+  font-size: 15px;
+}
+.priceScale {
+  min-width: 0;
+  margin: 0 12px;
+}
+.priceScale small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.dualTrack {
+  height: 5px;
+  position: relative;
+  border-radius: 6px;
+  margin: 24px 0 15px;
+}
+.dualTrack input {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  pointer-events: none;
+  background: transparent;
+}
+.dualTrack input::-webkit-slider-thumb {
+  appearance: none;
+  pointer-events: auto;
+  width: 19px;
+  height: 19px;
+  background: var(--orange);
+  box-shadow: 0 1px 5px #0003;
+  border-radius: 50%;
+  border: 2px solid var(--bg);
+  cursor: grab;
+}
+.dualTrack input::-moz-range-thumb {
+  pointer-events: auto;
+  width: 17px;
+  height: 17px;
+  background: var(--orange);
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  cursor: grab;
+}
+.dualTrack input:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.budgetShelf .more {
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  .priceBox {
+    padding: 12px;
+  }
+  .priceChips {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .priceChips button {
+    padding: 8px 10px;
+  }
+  .customPrice {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    font-size: 12px;
+  }
+  .customPrice input {
+    padding: 9px;
+    font-size: 16px;
+  }
+  .priceScale {
+    grid-column: 1/-1;
+  }
+  .budgetShelf h2 {
+    font-size: clamp(17px, 4.5vw, 24px);
+  }
+}
+
+.budgetLinks {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0 20px;
+}
+.budgetLinks a {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.budgetLinks a:hover,
+.budgetLinks a:focus-visible {
+  color: var(--accent);
+  background: var(--light);
+}

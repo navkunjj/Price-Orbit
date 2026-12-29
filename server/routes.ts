@@ -1,5 +1,5 @@
 import { Router } from "express";
-import type { Filter, Sort } from "mongodb";
+import type { Filter, Document } from "mongodb";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { z } from "zod";
 import { rateLimit } from "express-rate-limit";
@@ -12,6 +12,8 @@ const id = z.coerce.number().int().positive().safe();
 const category = z.string().refine((s) => categories.includes(s));
 const ids = (value: unknown, max: number) =>
   z.array(id).min(1).max(max).parse(z.string().parse(value).split(","));
+import { parseINR, shelves, essentials } from "../src/utils/price.js";
+const amount = z.preprocess(parseINR, z.number().nonnegative()).optional();
 const filters = z.object({
   q: z.string().trim().max(120).optional(),
   category: category.optional(),
@@ -21,12 +23,19 @@ const filters = z.object({
     .string()
     .refine((v) => stores.some((s) => s.name === v))
     .optional(),
-  min: z.coerce.number().nonnegative().optional(),
-  max: z.coerce.number().nonnegative().optional(),
+  min: amount,
+  max: amount,
+  under: amount,
+  essentials: z.literal("1").optional(),
   rating: z.coerce.number().min(0).max(5).optional(),
   sort: z
     .enum([
       "Featured",
+      "Highest Rated",
+      "Relevance",
+      "Price: Low to High",
+      "Price: High to Low",
+      "Highest Discount",
       "Popularity",
       "Lowest price",
       "Highest price",
@@ -42,6 +51,96 @@ type Item = import("../src/types").Product & {
   views: number;
   key: string;
 };
+// Offers are stored in availability/price order. Filter first so the selected seller's
+// price, discount and availability agree on the card, in sorting and in the count.
+function offerStages(retailer?: string, verified = false): Document[] {
+  const cutoff = new Date(Date.now() - config.retention).toISOString();
+  return [
+    {
+      $set: {
+        offers: {
+          $filter: {
+            input: "$offers",
+            as: "o",
+            cond: {
+              $and: [
+                { $gt: ["$$o.updated", cutoff] },
+                { $isNumber: "$$o.price" },
+                { $gt: ["$$o.price", 0] },
+                ...(retailer ? [{ $eq: ["$$o.store.name", retailer] }] : []),
+                ...(verified
+                  ? [{ $eq: [{ $type: "$$o.url" }, "string"] }]
+                  : []),
+              ],
+            },
+          },
+        },
+      },
+    },
+    { $match: { "offers.0": { $exists: true } } },
+    {
+      $set: {
+        price: { $first: "$offers.price" },
+        discount: { $first: "$offers.discount" },
+      },
+    },
+  ];
+}
+export async function budgetShelves() {
+  const pool = await inventory
+    .aggregate<Item>([
+      {
+        $match: {
+          ...active(),
+          category: {
+            $in: [
+              ...essentials,
+              "Smart home devices",
+              "Headphones",
+              "Gaming accessories",
+            ],
+          },
+          price: { $gt: 0, $lt: 1999 },
+        },
+      },
+      ...offerStages(),
+      {
+        $match: {
+          "offers.0.available": { $ne: false },
+          price: { $lt: 1999 },
+          "offers.0.store.name": { $in: stores.map((s) => s.name) },
+        },
+      },
+      { $sort: { reviews: -1, rating: -1, id: 1 } },
+    ])
+    .toArray();
+  const used = new Set<number>();
+  const groups: Item[][] = shelves.map(() => []);
+  // Allocate the narrowest ranges first, then fill broader sections with other products.
+  for (const i of [1, 2, 4, 3, 0]) {
+    const shelf = shelves[i],
+      group = groups[i];
+    const eligible = pool.filter(
+      (p) =>
+        p.price < shelf.under &&
+        (!shelf.essentials || essentials.includes(p.category)),
+    );
+    for (const diverse of [true, false]) {
+      for (const p of eligible) {
+        if (group.length >= 4) break;
+        if (
+          used.has(p.id) ||
+          (diverse && group.some((x) => x.category === p.category))
+        )
+          continue;
+        used.add(p.id);
+        group.push(p);
+      }
+    }
+  }
+  return groups.map((g) => g.map(publicItem));
+}
+routes.get("/budget", async (_req, res) => res.json(await budgetShelves()));
 export async function list(params: unknown, deals = false) {
   const f = filters.parse(params);
   if ((f.min ?? 0) > (f.max ?? Infinity))
@@ -57,57 +156,109 @@ export async function list(params: unknown, deals = false) {
     });
   if (f.category) where.category = f.category;
   if (f.brand) where.brand = f.brand;
-  if (f.verified) where["offers.url"] = { $type: "string" };
-  if (f.retailer) where["offers.store.name"] = f.retailer;
-  if (f.min !== undefined || f.max !== undefined)
-    where.price = { $gte: f.min ?? 0, $lte: f.max ?? Number.MAX_SAFE_INTEGER };
+  if (f.essentials) {
+    if (!f.category) where.category = { $in: essentials };
+    else if (!essentials.includes(f.category)) where.category = { $in: [] };
+  }
   if (f.rating) where.rating = { $gte: f.rating };
-  if (deals) where.discount = { $gte: 25 };
-  const sort: Sort =
-    f.sort === "Lowest price"
-      ? { price: 1 }
-      : f.sort === "Highest price"
-        ? { price: -1 }
-        : f.sort === "Discount"
-          ? { discount: -1 }
-          : f.sort === "Newest"
-            ? { updatedAt: -1 }
-            : { views: -1, reviews: -1 };
-  const [total, items] = await Promise.all([
-    inventory.countDocuments(where),
-    f.sort === "Featured"
-      ? inventory
-          .aggregate<Item>([
-            { $match: where },
+  if (f.retailer) where["offers.store.name"] = f.retailer;
+  const pipeline: Document[] = [
+    { $match: where },
+    ...offerStages(f.retailer, !!f.verified),
+  ];
+  const price = {
+    $gt: 0,
+    $gte: f.min ?? 0,
+    $lte: f.max ?? Number.MAX_SAFE_INTEGER,
+    ...(f.under !== undefined ? { $lt: f.under } : {}),
+  };
+  pipeline.push({
+    $match: { price, ...(deals ? { discount: { $gte: 25 } } : {}) },
+  });
+  const sorts: Record<string, Record<string, 1 | -1>> = {
+    "Lowest price": { price: 1 },
+    "Price: Low to High": { price: 1 },
+    "Highest price": { price: -1 },
+    "Price: High to Low": { price: -1 },
+    "Highest Rated": { rating: -1, reviews: -1 },
+    Discount: { discount: -1 },
+    "Highest Discount": { discount: -1 },
+    Newest: { updatedAt: -1 },
+    Popularity: { views: -1, reviews: -1 },
+    Featured: { preferred: -1, views: -1, reviews: -1 },
+    Relevance: { matchScore: -1, preferred: -1, views: -1, reviews: -1 },
+  };
+  const sort = f.sort ?? "Popularity";
+  if (sort === "Featured" || sort === "Relevance") {
+    const phrase = (f.q ?? "").toLowerCase();
+    pipeline.push({
+      $set: {
+        preferred: {
+          $gt: [
             {
-              $set: {
-                preferred: {
-                  $gt: [
+              $size: {
+                $setIntersection: [
+                  "$offers.store.name",
+                  ["Amazon India", "Flipkart"],
+                ],
+              },
+            },
+            0,
+          ],
+        },
+        matchScore: {
+          $switch: {
+            branches: [
+              {
+                case: { $eq: [{ $toLower: "$name" }, { $literal: phrase }] },
+                then: 3,
+              },
+              {
+                case: {
+                  $eq: [
                     {
-                      $size: {
-                        $setIntersection: [
-                          "$offers.store.name",
-                          ["Amazon India", "Flipkart"],
-                        ],
-                      },
+                      $indexOfCP: [{ $toLower: "$name" }, { $literal: phrase }],
                     },
                     0,
                   ],
                 },
+                then: 2,
               },
-            },
-            { $sort: { preferred: -1, views: -1, reviews: -1, id: 1 } },
+              {
+                case: {
+                  $gte: [
+                    {
+                      $indexOfCP: [{ $toLower: "$name" }, { $literal: phrase }],
+                    },
+                    0,
+                  ],
+                },
+                then: 1,
+              },
+            ],
+            default: 0,
+          },
+        },
+      },
+    });
+  }
+  const [page] = await inventory
+    .aggregate<{ count: { n: number }[]; items: Item[] }>([
+      ...pipeline,
+      {
+        $facet: {
+          count: [{ $count: "n" }],
+          items: [
+            { $sort: { ...sorts[sort], id: 1 } },
             { $skip: (f.page - 1) * f.limit },
             { $limit: f.limit },
-          ])
-          .toArray()
-      : inventory
-          .find(where)
-          .sort({ ...sort, id: 1 })
-          .skip((f.page - 1) * f.limit)
-          .limit(f.limit)
-          .toArray(),
-  ]);
+          ],
+        },
+      },
+    ])
+    .toArray();
+  const total = page.count[0]?.n ?? 0,
+    items = page.items;
   return {
     items: items.map(publicItem),
     total,

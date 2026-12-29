@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { config, configuration, Problem } from "./config.js";
 import { inventory, db, record, active, expire } from "./db.js";
 import { normalize, digest, object, str, type Row } from "./normalize.js";
-import { queries, supported } from "./queries.js";
+import { queries, supported, budgetQueries, ceilings } from "./queries.js";
 import {
   serp,
   shopping,
@@ -398,13 +398,19 @@ export async function run(job: Job, provider: Provider = serp) {
           times.get(digest(JSON.stringify(shopping(q)))) ?? 0;
         work.sort((a, b) => lastUsed(a.q) - lastUsed(b.q));
         if (job.rotate) {
+          // Keep non-budget searches in rotation even during the initial affordable catalog expansion.
+          const affordable = budgetQueries
+            .filter((b) => !job.category || b.category === job.category)
+            .sort((a, b) => lastUsed(a.q) - lastUsed(b.q))
+            .map((b) => ({ ...b, target: "" }));
+          const regular = work.filter((w) => !ceilings.has(w.q));
           const populated = new Set(
             await inventory.distinct("category", active()),
           );
           const lastCategory = (c: string) =>
             Math.max(...queries[c].map(lastUsed));
           const selected = new Set<string>();
-          const order = work
+          const order = regular
             .filter(({ category }) => {
               if (selected.has(category)) return false;
               selected.add(category);
@@ -421,12 +427,18 @@ export async function run(job: Job, provider: Provider = serp) {
                   : ta - tb)
               );
             });
-          work.splice(
-            0,
-            work.length,
+          const other = [
             ...order,
-            ...work.filter((w) => !order.includes(w)),
-          );
+            ...regular.filter((w) => !order.includes(w)),
+          ];
+          const seed = affordable.some((w) => !lastUsed(w.q));
+          work.length = 0;
+          while (affordable.length || other.length) {
+            work.push(
+              ...affordable.splice(0, seed ? 2 : 1),
+              ...other.splice(0, seed ? 1 : 2),
+            );
+          }
         }
       }
       for (const { category, q, target } of work) {
@@ -441,9 +453,16 @@ export async function run(job: Job, provider: Provider = serp) {
         const data = await request(shopping(q));
         if (!data) continue;
         const date = new Date().toISOString();
+        const limit = mode === "import" ? ceilings.get(q) : undefined;
         const enrich: Row[] = [];
         async function save(row: Row) {
-          const item = normalize(row, category, date, discovery || !!target);
+          const item = normalize(
+            row,
+            category,
+            date,
+            discovery || !!target,
+            limit,
+          );
           if (!item || (target && item.key !== target)) {
             result.skipped++;
             return false;
@@ -456,14 +475,39 @@ export async function run(job: Job, provider: Provider = serp) {
         if (discovery) {
           // Deduplicate the page before concurrent writes. Process each key's offers in order.
           const groups = new Map<string, Row[]>();
+          const seenListings = new Set<string>();
+          const listed = await inventory
+            .find(
+              {
+                ...active(),
+                externalId: {
+                  $in: candidates.map((r) => str(r.product_id)).filter(Boolean),
+                },
+              },
+              { projection: { externalId: 1, key: 1 } },
+            )
+            .toArray();
+          const known = new Map(listed.map((p) => [p.externalId, p.key]));
           for (const row of candidates.sort(
             (a, b) => priority(b) - priority(a),
           )) {
-            const item = normalize(row, category, date, true);
+            const item = normalize(row, category, date, true, limit);
             if (!item) {
               result.skipped++;
               continue;
             }
+            // Keep direct variants independent. Never copy a different seller's price onto them.
+            if (!item.offers[0].url) {
+              const previous = known.get(item.externalId);
+              if (
+                seenListings.has(item.externalId) ||
+                (previous && previous !== item.key)
+              ) {
+                result.skipped++;
+                continue;
+              }
+            }
+            seenListings.add(item.externalId);
             const group = groups.get(item.key) ?? [];
             if (!group.length || item.offers[0].url) group.push(row);
             groups.set(item.key, group);

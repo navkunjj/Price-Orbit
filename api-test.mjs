@@ -5,7 +5,15 @@ const result = await get("session");
 assert.equal(result.status, 200);
 assert.match(result.headers.get("set-cookie"), /HttpOnly/);
 const { items } = await result.json();
-assert.equal((await (await get("categories")).json()).categories.length, 24);
+assert.equal((await (await get("categories")).json()).categories.length, 30);
+const groups = await (await get("budget")).json();
+assert.equal(groups.length, 5);
+assert.equal(
+  new Set(groups.flat().map((p) => p.id)).size,
+  groups.flat().length,
+);
+for (const [i, limit] of [1999, 299, 499, 999, 999].entries())
+  assert.ok(groups[i].every((p) => p.price > 0 && p.price < limit));
 for (const name of [
   "products",
   "products/search?q=phone",

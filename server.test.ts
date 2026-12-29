@@ -18,7 +18,7 @@ Object.assign(process.env, {
 const { init, db, inventory, profiles, notices, close, record } =
   await import("./server/db");
 const { normalize } = await import("./server/normalize");
-const { list } = await import("./server/routes");
+const { list, budgetShelves } = await import("./server/routes");
 const { run, usage, stats, dailyImport, dailyBudget } =
   await import("./server/importer");
 const { config } = await import("./server/config");
@@ -179,6 +179,19 @@ try {
     1,
   );
   assert.equal((await list({ min: 65000 })).total, 0);
+  assert.equal(
+    (await list({ retailer: "Amazon India", max: "₹44,999" })).total,
+    0,
+  );
+  assert.equal(
+    (await list({ retailer: "Amazon India", min: "₹45,000", max: "45,000" }))
+      .items[0].price,
+    45000,
+  );
+  assert.equal((await list({ under: 43500 })).total, 0);
+  assert.equal((await list({ max: 43500 })).total, 1);
+  await assert.rejects(() => list({ min: 500, max: 499 }));
+  await assert.rejects(() => list({ max: "₹2,xx" }));
   await profiles.insertOne({
     _id: "test",
     saved: [p.id],
@@ -297,6 +310,99 @@ try {
   assert.equal(
     await dailyImport(dailyProvider, new Date("2027-03-02T02:00:00Z")),
     undefined,
+  );
+  const { parseINR, shelves } = await import("./src/utils/price");
+  assert.equal(parseINR("₹1,25,499.50"), 125499.5);
+  assert.equal(parseINR("Rs. 299"), 299);
+  for (const value of [
+    "",
+    null,
+    "₹99 - ₹199",
+    "$100",
+    "₹99/mo",
+    "unavailable",
+    -2,
+  ])
+    assert.equal(parseINR(value), null);
+  const watch = {
+    ...listing,
+    product_id: "watch-a",
+    title: "Classic digital watch black",
+    extracted_price: undefined,
+    price: "₹298.99",
+    extracted_old_price: undefined,
+    rating: 4.4,
+  };
+  for (const price of ["₹400", "₹400.01", undefined, "₹0"])
+    assert.equal(
+      normalize({ ...watch, price }, "Digital watches", undefined, true, 400),
+      null,
+    );
+  for (const [title, cat] of [
+    ["Analog wrist watch", "Analog watches"],
+    ["Wired earphones", "Wired earphones"],
+    ["Phone case for iPhone", "Mobile accessories"],
+    ["Screen protector", "Mobile accessories"],
+    ["Mobile stand", "Mobile accessories"],
+    ["USB C cable", "USB cables"],
+    ["LED study desk lamp", "LED desk lamps"],
+  ])
+    assert.ok(normalize({ ...watch, title }, cat, undefined, true, 400), title);
+  config.discovery = true;
+  const budgetJob = await run(
+    { mode: "import", category: "Digital watches", budget: 1 },
+    {
+      account: async () => account,
+      search: async ({ q }) => {
+        const limit = q.includes("400") ? 400 : 300;
+        return {
+          shopping_results: [
+            watch,
+            watch,
+            { ...watch, title: "Digital watch black alternate title" },
+            {
+              ...watch,
+              title: "Digital watch red",
+              product_id: "watch-b",
+              price: "₹299",
+              rating: 4.9,
+              extracted_old_price: 499,
+            },
+            {
+              ...watch,
+              title: "Digital watch over",
+              product_id: "watch-c",
+              price: "₹" + limit,
+            },
+          ],
+        };
+      },
+    },
+  );
+  assert.equal(budgetJob.stored, 2);
+  assert.equal((await list({ under: 299 })).total, 1);
+  assert.equal((await list({ max: 299, essentials: "1" })).total, 2);
+  for (const [sort, price] of [
+    ["Highest Rated", 299],
+    ["Highest Discount", 299],
+    ["Price: High to Low", 299],
+    ["Price: Low to High", 298.99],
+    ["Relevance", 299],
+  ]) {
+    const r = await list({
+      sort,
+      q: "digital watch",
+      under: 499,
+      retailer: "Flipkart",
+      limit: 1,
+    });
+    assert.equal(r.total, 2);
+    assert.equal(r.items[0].price, price, sort);
+  }
+  const groups = await budgetShelves();
+  assert.equal(groups.flat().length, 2);
+  groups.forEach((group, i) =>
+    assert.ok(group.every((p) => p.price < shelves[i].under)),
   );
   console.log(
     "PASS: normalization, verified URLs, matching, MongoDB updates, alerts, list filters, pagination, free-plan gate, failed attempts, quotas, reserves and duplicate prevention",

@@ -1,3 +1,4 @@
+import { parseINR } from "../src/utils/price.js";
 import { createHash } from "node:crypto";
 import { stores } from "../src/data/catalog.js";
 import type { Product, RetailerOffer } from "../src/types/index.js";
@@ -64,6 +65,7 @@ export function normalize(
   category: string,
   now = new Date().toISOString(),
   discovery = false,
+  under?: number,
 ): Candidate | null {
   const name = str(row.title);
   if (!name || name.length > 400 || !supported(name, category)) return null;
@@ -94,17 +96,23 @@ export function normalize(
       ? { store: canonicalStore, url: null, ref: id }
       : null);
   if (!dest) return null;
-  const price = number(row.extracted_price);
+  const price = parseINR(row.extracted_price ?? row.price);
   const inr = (value: unknown) => /₹|\bINR\b|\bRs\.?\s/i.test(str(value));
   if (
     !price ||
     price <= 0 ||
+    (under !== undefined && price >= under) ||
     (!inr(row.price) && row.currency !== "INR") ||
     (row.currency && row.currency !== "INR") ||
     /[$€£]|\/mo|\bemi\b/i.test(str(row.price))
   )
     return null;
-  const old = number(row.extracted_old_price ?? row.extracted_original_price);
+  const old = parseINR(
+    row.extracted_old_price ??
+      row.extracted_original_price ??
+      row.old_price ??
+      row.original_price,
+  );
   const mrp =
     old &&
     old > price &&

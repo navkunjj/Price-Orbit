@@ -1,6 +1,12 @@
+import { shelves } from "@/utils/price";
+import { api } from "@/services/catalog";
+import type { Product } from "@/types";
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  Cable,
+  LampDesk,
+  TabletSmartphone,
   Sparkles,
   ArrowRight,
   Smartphone,
@@ -54,6 +60,12 @@ export function Categories({ all = false }: { all?: boolean }) {
     Aperture,
     Laptop,
     Aperture,
+    Watch,
+    Watch,
+    Headphones,
+    TabletSmartphone,
+    Cable,
+    LampDesk,
   ];
   return (
     <div className={all ? "cats allcats" : "cats"}>
@@ -75,7 +87,7 @@ export function Categories({ all = false }: { all?: boolean }) {
               : (
                   {
                     8: "Gaming",
-                    6: "Watches",
+                    6: "Smartwatches",
                     12: "Graphics",
                     22: "Accessories",
                   } as Record<number, string>
@@ -91,6 +103,72 @@ function More({ to }: { to: string }) {
     <Link className="more" to={to}>
       View all <ArrowRight size={17} />
     </Link>
+  );
+}
+function BudgetSections() {
+  const [groups, setGroups] = useState<Product[][]>();
+  const { merge } = useShop();
+  useEffect(() => {
+    const c = new AbortController();
+    api
+      .get<Product[][]>("/budget", { signal: c.signal })
+      .then(({ data }) => {
+        if (!c.signal.aborted && Array.isArray(data)) {
+          setGroups(data);
+          merge(data.flat());
+        }
+      })
+      .catch(() => {});
+    return () => c.abort();
+  }, []);
+  if (!groups) return null;
+  return (
+    <>
+      {shelves.map((s, i) => (
+        <section className="budgetShelf" key={s.title}>
+          <div className="row">
+            <h2>{s.title}</h2>
+            <More
+              to={
+                "/explore?under=" +
+                s.under +
+                (s.essentials ? "&essentials=1" : "")
+              }
+            />
+          </div>
+          {i === 0 && (
+            <div className="budgetLinks">
+              {[
+                "Digital watches",
+                "Analog watches",
+                "Wired earphones",
+                "Mobile accessories",
+                "USB cables",
+                "LED desk lamps",
+              ].map((category) => (
+                <Link
+                  key={category}
+                  to={
+                    "/explore?under=1999&category=" +
+                    encodeURIComponent(category)
+                  }
+                >
+                  {category}
+                </Link>
+              ))}
+            </div>
+          )}
+          {groups[i]?.length ? (
+            <Grid items={groups[i]} />
+          ) : (
+            <p>
+              No matching listings right now. Check back after the next catalog
+              update.
+            </p>
+          )}
+        </section>
+      ))}
+    </>
   );
 }
 export default function Home() {
@@ -202,6 +280,7 @@ export default function Home() {
               )}
             />{" "}
           </section>
+          <BudgetSections />
           <section>
             <div className="row">
               <h2>Creator picks</h2>

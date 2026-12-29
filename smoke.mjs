@@ -24,6 +24,17 @@ try {
   await p.getByText("Filters +").click();
   await p.locator(".popover select").first().waitFor();
   await p.getByText("Clear all").click();
+  await p.getByRole("button", { name: "Under ₹299", exact: true }).click();
+  assert.equal(new URL(p.url()).searchParams.get("under"), "299");
+  await p.getByText("Custom price range", { exact: false }).click();
+  await p.getByLabel("Minimum price (₹)").fill("₹100");
+  await p.getByLabel("Maximum price (₹)").fill("1,999");
+  await p.getByLabel("Maximum price slider").press("ArrowLeft");
+  assert.equal(new URL(p.url()).searchParams.get("max"), "1998");
+  await p.getByLabel("Sort by").selectOption("Highest Rated");
+  assert.equal(new URL(p.url()).searchParams.get("min"), "₹100");
+  await p.getByText("Clear all filters").click();
+  assert.equal(new URL(p.url()).search, "");
   await p.getByLabel("Toggle theme").click();
   await p.setViewportSize({ width: 390, height: 844 });
   for (const path of [

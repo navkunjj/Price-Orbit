@@ -147,6 +147,17 @@ const rules: [RegExp, ...string[]][] = [
     "Philips smart bulb",
     "Amazon Echo Dot",
   ],
+
+  [/\b(?:digital|led|lcd|sports?)\b.*watch|watch.*\bdigital\b/i],
+  [/\banalog(?:ue)?\b.*watch|watch.*\banalog(?:ue)?\b/i],
+  [/\b(?:earphones?|earbuds?|in.ear|headset)\b/i],
+  [
+    /\b(?:back cover|phone case|mobile cover|tempered glass|screen (?:guard|protector)|(?:mobile|phone|smartphone|tablet) (?:desk |table )?(?:stand|holder)|(?:case|cover|stand|holder) for (?:iphone|mobile|phone|samsung|realme|redmi|vivo|oppo|oneplus))\b/i,
+  ],
+  [
+    /(?:usb|type.?c|lightning|charging|data).*cable|cable.*(?:usb|type.?c|lightning)/i,
+  ],
+  [/(?:desk|table|reading|study).*lamp|lamp.*(?:desk|table|reading|study)/i],
 ];
 // Additional searches follow the same category order as the inclusion rules.
 const rotation = [
@@ -319,19 +330,76 @@ const rotation = [
     "Wipro smart bulb",
   ],
 ];
+// A query's ceiling is checked against each returned offer, including enriched offers.
+const budget: [string, string, number][] = [
+  ["Digital watches", "Digital watches", 400],
+  ["Analog watches", "Analog watches", 300],
+  ["Wired earphones", "Wired earphones", 300],
+  ["Mouse", "Computer mouse", 500],
+  ["Mobile accessories", "Mobile accessories", 200],
+  ["Speakers", "Bluetooth speakers", 1000],
+  ["Smartwatches", "Budget smartwatches", 1500],
+  ["Wireless earbuds", "Budget wireless earbuds TWS", 999],
+  ["USB cables", "USB Type C charging cable", 199],
+  ["Chargers", "Mobile USB charger", 499],
+  ["Keyboards", "Wired computer keyboard", 499],
+  ["LED desk lamps", "LED desk lamps", 499],
+  ["Mobile accessories", "Mobile phone back cover", 199],
+  ["Mobile accessories", "Mobile screen protector tempered glass", 199],
+  ["Mobile accessories", "Mobile phone stand", 199],
+  ["Computer accessories", "Computer accessories USB hub card reader", 499],
+  ["Digital watches", "Digital wrist watches", 300],
+  ["Analog watches", "Analog wrist watches", 400],
+  ["Wired earphones", "3.5mm wired earphones with mic", 199],
+  ["USB cables", "Micro USB data cable", 299],
+  ["LED desk lamps", "LED study table lamp", 999],
+];
+export const budgetQueries = budget.map(([category, term, limit]) => ({
+  category,
+  q: term + " under " + limit + " rupees",
+  limit,
+}));
+export const ceilings = new Map(budgetQueries.map((b) => [b.q, b.limit]));
 export const queries = Object.fromEntries(
   categories.map((name, i) => [
     name,
-    [...(rules[i].slice(1) as string[]), ...rotation[i]],
+    [
+      ...budgetQueries.filter((b) => b.category === name).map((b) => b.q),
+      ...(rules[i].slice(1) as string[]),
+      ...(rotation[i] ?? []),
+    ],
   ]),
 );
 const exclude =
-  /\b(shirt|shoes?|clothing|perfume|lipstick|groceries|cosmetics?|desk|chair|furniture|sofa|toy|poster|dummy|replica|sticker|replacement|skin|protector|screen guard|sleeve|bag|cover|case|strap|stand|mount|manual|book|t.shirt|tempered glass|cable|refurbished|renewed|used)\b/i;
+  /\b(shirt|shoes?|clothing|perfume|lipstick|groceries|cosmetics?|chair|furniture|sofa|toy|poster|dummy|replica|sticker|replacement|skin|sleeve|bag|strap|manual|book|t.shirt|refurbished|renewed|used)\b/i;
 export function supported(name: string, category: string) {
   const index = categories.indexOf(category);
   if (index < 0 || exclude.test(name) || !rules[index][0].test(name))
     return false;
-  if (index !== 19 && /\bcharger\b/i.test(name)) return false;
+  if (
+    category !== "Mobile accessories" &&
+    /\b(protector|screen guard|cover|case|stand|mount|tempered glass)\b/i.test(
+      name,
+    )
+  )
+    return false;
+  if (category !== "USB cables" && /\bcables?\b/i.test(name)) return false;
+  if (
+    category.endsWith(" watches") &&
+    /smart ?watch|wall clock|watch band|for .*watch|watch parts/i.test(name)
+  )
+    return false;
+  if (
+    category === "Wired earphones" &&
+    (/wireless|bluetooth|tws/i.test(name) ||
+      !/wired|3\.5\s*mm|type.?c|lightning/i.test(name))
+  )
+    return false;
+  if (category === "LED desk lamps" && !/\bled\b/i.test(name)) return false;
+  if (category === "Mouse" && /mouse\s*(pad|mat|feet|skates)/i.test(name))
+    return false;
+  if (index !== 19 && category !== "USB cables" && /\bcharger\b/i.test(name))
+    return false;
   if (index !== 20 && /power ?bank/i.test(name)) return false;
   if (index === 7 && /controller|gamepad|headset|disc only/i.test(name))
     return false;

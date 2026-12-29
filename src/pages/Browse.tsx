@@ -1,3 +1,4 @@
+import { budgets, parseINR } from "@/utils/price";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { api } from "@/services/catalog";
@@ -24,11 +25,53 @@ export function Browse({ deals = false }: { deals?: boolean }) {
       else params.delete(k);
       set(params, { replace: true });
     };
-  const sort = get("sort") || (deals ? "Discount" : "Featured");
+  const sort =
+    get("sort") ||
+    (deals ? "Highest Discount" : get("q") ? "Relevance" : "Featured");
+  const [custom, setCustom] = useState(false);
+  const under = parseINR(get("under"));
+  const lo = parseINR(get("min")) ?? 0,
+    hi = parseINR(get("max")) ?? (under === null ? null : under - 0.01);
+  const top =
+    [5000, 50000, 500000, 5000000, Number.MAX_SAFE_INTEGER].find(
+      (n) => n > Math.max(hi ?? 0, lo),
+    ) ?? Number.MAX_SAFE_INTEGER;
+  function prices(min: string, max: string, ceiling?: number) {
+    const next = new URLSearchParams(params);
+    for (const k of ["page", "min", "max", "under"]) next.delete(k);
+    if (min) next.set("min", min);
+    if (max) next.set("max", max);
+    if (ceiling) next.set("under", String(ceiling));
+    set(next, { replace: true });
+  }
+  const isCustom = custom || params.has("min") || params.has("max");
+  const reset = () => {
+    setCustom(false);
+    toggle(false);
+    set({});
+  };
   const [data, setData] = useState<Page>(),
     [error, warn] = useState("");
   const key = params.toString();
   useEffect(() => {
+    const query = new URLSearchParams(key);
+    if (
+      ["min", "max", "under"].some(
+        (k) => query.has(k) && parseINR(query.get(k)) === null,
+      )
+    ) {
+      warn("Enter a valid price in rupees.");
+      setData(undefined);
+      return;
+    }
+    if (
+      (parseINR(query.get("min")) ?? 0) >
+      (parseINR(query.get("max")) ?? Infinity)
+    ) {
+      warn("Minimum price exceeds maximum price.");
+      setData(undefined);
+      return;
+    }
     const c = new AbortController();
     warn("");
     setData(undefined);
@@ -99,17 +142,6 @@ export function Browse({ deals = false }: { deals?: boolean }) {
                   </select>
                 </label>
               ))}
-              {["min", "max"].map((k) => (
-                <label key={k}>
-                  {k} price ₹
-                  <input
-                    min="0"
-                    type="number"
-                    value={get(k)}
-                    onChange={(e) => change(k, e.target.value)}
-                  />
-                </label>
-              ))}
               <button className="primary" onClick={() => toggle(false)}>
                 Show {data?.total ?? 0} results
               </button>
@@ -124,15 +156,17 @@ export function Browse({ deals = false }: { deals?: boolean }) {
           {[
             "Featured",
             "Popularity",
-            "Lowest price",
-            "Highest price",
-            "Discount",
+            "Price: Low to High",
+            "Price: High to Low",
+            "Highest Rated",
+            "Highest Discount",
+            "Relevance",
           ].map((s) => (
             <option key={s}>{s}</option>
           ))}
         </select>
-        <button className="more" onClick={() => set({})}>
-          Clear all
+        <button className="more" onClick={reset}>
+          Clear all filters
         </button>
         <label className="flex gap-2 items-center">
           <input
@@ -144,6 +178,124 @@ export function Browse({ deals = false }: { deals?: boolean }) {
           Direct retailer links only
         </label>
       </div>
+      <div className="priceBox">
+        <div className="priceChips">
+          <strong>Price</strong>
+          {budgets.map((n) => (
+            <button
+              key={n}
+              aria-pressed={under === n}
+              onClick={() => {
+                setCustom(false);
+                prices("", "", under === n ? undefined : n);
+              }}
+            >
+              Under {money(n)}
+            </button>
+          ))}
+          <button
+            aria-expanded={isCustom}
+            onClick={() => {
+              if (isCustom) {
+                prices("", "");
+                setCustom(false);
+              } else {
+                setCustom(true);
+                if (under) prices("", String(under - 0.01));
+              }
+            }}
+          >
+            Custom price range {isCustom ? "×" : "+"}
+          </button>
+          {get("essentials") && (
+            <button
+              aria-pressed="true"
+              onClick={() => change("essentials", "")}
+            >
+              Everyday essentials ×
+            </button>
+          )}
+        </div>
+        {isCustom && (
+          <div className="customPrice">
+            <label>
+              Minimum price (₹)
+              <input
+                inputMode="decimal"
+                placeholder="0"
+                value={get("min")}
+                onChange={(e) => prices(e.target.value, get("max"))}
+              />
+            </label>
+            <label>
+              Maximum price (₹)
+              <input
+                inputMode="decimal"
+                placeholder="No limit"
+                value={get("max")}
+                onChange={(e) => prices(get("min"), e.target.value)}
+              />
+            </label>
+            <div className="priceScale">
+              <div
+                className="dualTrack"
+                style={{
+                  background:
+                    "linear-gradient(to right,var(--line) " +
+                    (lo / top) * 100 +
+                    "%,var(--orange) " +
+                    (lo / top) * 100 +
+                    "%,var(--orange) " +
+                    ((hi ?? top) / top) * 100 +
+                    "%,var(--line) 0)",
+                }}
+              >
+                <input
+                  type="range"
+                  aria-label="Minimum price slider"
+                  aria-valuetext={money(lo)}
+                  min={0}
+                  max={top}
+                  value={Math.round(lo)}
+                  onChange={(e) =>
+                    prices(
+                      String(
+                        Math.min(
+                          Number(e.target.value),
+                          Math.floor(hi ?? top - 1),
+                        ),
+                      ),
+                      get("max"),
+                    )
+                  }
+                />
+                <input
+                  type="range"
+                  aria-label="Maximum price slider"
+                  aria-valuetext={hi === null ? "No limit" : money(hi)}
+                  min={0}
+                  max={top}
+                  value={Math.round(hi ?? top)}
+                  onChange={(e) =>
+                    prices(
+                      get("min"),
+                      Number(e.target.value) === top
+                        ? ""
+                        : String(
+                            Math.max(Number(e.target.value), Math.ceil(lo)),
+                          ),
+                    )
+                  }
+                />
+              </div>
+              <div className="row">
+                <small>₹0</small>
+                <small>{money(top)}+ · No limit</small>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
       <div className="tabs">
         {["", ...categories].map((c) => (
           <button key={c} onClick={() => change("category", c)}>
@@ -154,7 +306,7 @@ export function Browse({ deals = false }: { deals?: boolean }) {
       </div>
       {error ? (
         <div role="alert">
-          {error} <button onClick={() => set({})}>Reset filters</button>
+          {error} <button onClick={reset}>Reset filters</button>
         </div>
       ) : !data ? (
         <div role="status" className="skeleton">

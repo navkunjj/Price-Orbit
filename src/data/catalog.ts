@@ -23,6 +23,12 @@ export const categories = [
   "Networking devices",
   "Computer accessories",
   "Smart home devices",
+  "Digital watches",
+  "Analog watches",
+  "Wired earphones",
+  "Mobile accessories",
+  "USB cables",
+  "LED desk lamps",
 ];
 export const stores = ["Amazon India", "Flipkart", "Croma"].map((name) => ({
   name,

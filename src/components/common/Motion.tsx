@@ -76,6 +76,7 @@ export function AnimatedNumber({
     const a = animate(n, value, {
       duration: 0.32,
       onUpdate: (v) => set(Math.round(v)),
+      onComplete: () => set(value),
     });
     return () => a.stop();
   }, [value, reduce]);
