@@ -1,0 +1,138 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+  const p = await browser.newPage({ viewport: { width: 1366, height: 960 } });
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  p.on("request", (r) => {
+    if (r.url().includes("serpapi.com/search.json"))
+      errors.push("browser provider request");
+  });
+  const goto = async (path) => {
+    await p.goto("http://localhost:5173" + path, {
+      waitUntil: "domcontentloaded",
+    });
+    await p.locator("section").first().waitFor({ timeout: 10000 });
+    await p.waitForTimeout(450);
+  };
+  await goto("/");
+  await p.locator(".loader").waitFor({ state: "hidden" });
+  await p.locator(".large input").fill("Sony");
+  await p.locator(".large button.primary").click();
+  await p.locator(".filters").waitFor();
+  await p.getByText("Filters +").click();
+  await p.locator(".popover select").first().waitFor();
+  await p.getByText("Clear all").click();
+  await p.getByLabel("Toggle theme").click();
+  await p.setViewportSize({ width: 390, height: 844 });
+  for (const path of [
+    "/",
+    "/explore",
+    "/categories",
+    "/deals",
+    "/creators",
+    "/creators/1",
+    "/compare",
+    "/wishlist",
+    "/profile",
+    "/admin",
+    "/bad",
+  ]) {
+    await goto(path);
+    assert(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      path + " overflow",
+    );
+  }
+  // Browser-only fixtures exercise the populated state without writing to the local catalog.
+  const now = new Date().toISOString();
+  const offers = ["Amazon India", "Flipkart"].map((name, i) => ({
+    store: { name },
+    price: 1000 + i * 100,
+    available: true,
+    updated: now,
+    currency: "INR",
+    url: "https://www.amazon.in/dp/B012345678",
+  }));
+  const items = Array.from({ length: 4 }, (_, i) => ({
+    name: "Test smartphone " + i,
+    brand: "Test",
+    source: "serpapi",
+    category: "Smartphones",
+    price: 1000,
+    id: 101 + i,
+    history: [{ date: now, price: 1000 }],
+    images: [],
+    offers,
+    specs: {},
+    rating: 4,
+    reviews: 7,
+  }));
+  let profile = { saved: [], alerts: [] };
+  await p.route("**/api/**", async (route) => {
+    const request = route.request(),
+      path = new URL(request.url()).pathname;
+    if (path === "/api/session")
+      return route.fulfill({
+        json: { items, notifications: [], configuration: "", profile },
+      });
+    if (path === "/api/profile") {
+      profile = request.postDataJSON();
+      return route.fulfill({ status: 204 });
+    }
+    if (path === "/api/products/search")
+      return route.fulfill({
+        json: { items, page: 1, pages: 1, total: items.length },
+      });
+    if (path.startsWith("/api/products/"))
+      return route.fulfill({ json: items[0] });
+    if (path.startsWith("/api/videos/")) return route.fulfill({ json: [] });
+    if (path === "/api/admin/api-usage")
+      return route.fulfill({
+        json: {
+          total: 4,
+          usage: {
+            daily: 0,
+            monthly: 0,
+            reserve: 1,
+            remaining: 3,
+            importRemaining: 2,
+            dayLimit: 3,
+            monthLimit: 5,
+          },
+          categories: [],
+          markets: [],
+          errors: [],
+        },
+      });
+    if (path.startsWith("/api/admin")) return route.abort();
+    return route.continue();
+  });
+  await goto("/explore");
+  await p.locator("article").first().waitFor();
+  await p.getByLabel("Wishlist Test smartphone 0").click();
+  for (let i = 0; i < 4; i++)
+    await p.getByLabel("Compare Test smartphone " + i).click();
+  await p.locator("aside a").click();
+  await p.locator("table").waitFor();
+  assert.equal(await p.locator("thead .photo").count(), 4);
+  await goto("/wishlist");
+  assert.equal(await p.locator("article").count(), 1);
+  await p.getByText("Compare Prices", { exact: true }).click();
+  await p.getByText("Lowest in stock", { exact: false }).first().waitFor();
+  await p.getByText("Set price alert", { exact: true }).click();
+  await p.getByText("Save alert", { exact: true }).click();
+  await p.waitForTimeout(400);
+  assert.equal(profile.alerts.length, 1);
+  await goto("/admin");
+  await p.locator("input[type=password]").fill("test");
+  await p.getByText("Open dashboard").click();
+  await p.getByText("Refresh stale prices").waitFor();
+  assert.deepEqual(errors, []);
+  console.log("PASS: desktop search and mobile routes");
+} finally {
+  await browser.close();
+}

@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+const base = "http://127.0.0.1:5000/api/";
+const get = (route) => fetch(base + route);
+const result = await get("session");
+assert.equal(result.status, 200);
+assert.match(result.headers.get("set-cookie"), /HttpOnly/);
+const { items } = await result.json();
+assert.equal((await (await get("categories")).json()).categories.length, 24);
+for (const name of [
+  "products",
+  "products/search?q=phone",
+  "products/trending",
+  "products/deals",
+  "products/category/Smartphones",
+])
+  assert.equal((await get(name)).status, 200);
+assert.equal((await get("products?page=-1")).status, 400);
+assert.equal((await get("products/compare?ids=1,2,3,4,5")).status, 400);
+for (const route of [
+  "admin/api-usage",
+  "admin/products/import",
+  "admin/products/refresh",
+]) {
+  const response = await fetch(
+    base + route,
+    route.endsWith("usage")
+      ? {}
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        },
+  );
+  assert([401, 503].includes(response.status));
+}
+if (items[0]) assert.equal((await get("products/" + items[0].id)).status, 200);
+console.log("PASS: public APIs, validation and admin access control");
