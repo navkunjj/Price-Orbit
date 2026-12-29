@@ -27,6 +27,7 @@ assert.equal((await get("products/compare?ids=1,2,3,4,5")).status, 400);
 for (const route of [
   "admin/api-usage",
   "admin/products/import",
+  "admin/products/feed",
   "admin/products/refresh",
 ]) {
   const response = await fetch(

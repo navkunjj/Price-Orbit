@@ -2,7 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useShop } from "@/context/Shop";
 import { Photo } from "../products/Cards";
 import { money } from "@/utils/format";
-import { stores } from "@/data/catalog";
+
 import type { Product } from "@/types";
 export function Tray() {
   const { compared, compare } = useShop(),
@@ -27,11 +27,13 @@ export function Compare() {
   ];
   for (const k of new Set(items.flatMap((p) => Object.keys(p.specs))))
     rows.push([k, (p) => p.specs[k] || "—"]);
-  for (const s of stores)
+  for (const name of new Set(
+    items.flatMap((p) => p.offers.map((o) => o.store.name)),
+  ))
     rows.push([
-      s.name,
+      name,
       (p) => {
-        const o = p.offers.find((o) => o.url && o.store.name === s.name);
+        const o = p.offers.find((o) => o.store.name === name);
         return o
           ? money(o.price) +
               (o.available === true

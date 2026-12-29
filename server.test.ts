@@ -404,6 +404,55 @@ try {
   groups.forEach((group, i) =>
     assert.ok(group.every((p) => p.price < shelves[i].under)),
   );
+  const { importFeed } = await import("./server/feed");
+  const { readFeed, template } = await import("./src/utils/feed");
+  const feed = readFeed(
+    template +
+      '\n,ONE,"Digital watch, green",Digital watches,₹180,https://www.meesho.com/green/p/abcd12,,in\n,ONE,"Digital watch, green",Digital watches,₹145,https://www.shopsy.in/green/p/itmabc123?pid=ABC,,in',
+  );
+  const startUsage = (await usage()).monthly;
+  assert.equal((await importFeed(feed)).stored, 2);
+  const green = (await list({ q: "green" })).items[0];
+  assert.equal(green.offers.length, 2);
+  assert.equal(green.price, 145);
+  assert.equal(green.offers[0].store.name, "Shopsy");
+  assert.equal(
+    (await list({ q: "green", retailer: "Meesho" })).items[0].price,
+    180,
+  );
+  assert.equal(
+    (
+      await importFeed([
+        { ...feed[1], stock: "out" },
+        { ...feed[0], title: "Digital watch orange" },
+        { ...feed[0], url: "https://meesho.com.example.org/green/p/123" },
+      ])
+    ).stored,
+    1,
+  );
+  assert.equal((await list({ q: "green" })).items[0].price, 180);
+  assert.equal((await usage()).monthly, startUsage);
+  const sellerWatch = normalize(
+    { ...watch, source: "Shopsy By Flipkart", price: "₹120" },
+    "Digital watches",
+    undefined,
+    true,
+  )!;
+  await record(sellerWatch);
+  const merged = (await list({ q: "black digital watch" })).items[0];
+  assert.equal(merged.offers.length, 2);
+  assert.equal(merged.price, 120);
+  assert.equal(
+    await record(
+      normalize(
+        { ...watch, color: "red", source: "Meesho" },
+        "Digital watches",
+        undefined,
+        true,
+      )!,
+    ),
+    null,
+  );
   console.log(
     "PASS: normalization, verified URLs, matching, MongoDB updates, alerts, list filters, pagination, free-plan gate, failed attempts, quotas, reserves and duplicate prevention",
   );

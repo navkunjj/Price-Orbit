@@ -14,6 +14,8 @@ export interface RetailerOffer {
   available: boolean | null;
   url: string | null;
   shoppingUrl?: string;
+  matchId?: string;
+  feed?: boolean;
   affiliate: AffiliateLink | null;
   updated: string;
 }
@@ -28,7 +30,7 @@ export interface Review {
 export interface Product {
   id: number;
   externalId: string;
-  source: "serpapi";
+  source: "serpapi" | "feed";
   name: string;
   brand: string | null;
   category: string;

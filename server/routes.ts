@@ -1,10 +1,11 @@
+import { importFeed } from "./feed.js";
 import { Router } from "express";
 import type { Filter, Document } from "mongodb";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { z } from "zod";
 import { rateLimit } from "express-rate-limit";
 import { active, inventory, notices, profiles, publicItem } from "./db.js";
-import { categories, stores } from "../src/data/catalog.js";
+import { categories, stores, sellerNames } from "../src/data/catalog.js";
 import { config, configuration, Problem } from "./config.js";
 import { run, stats } from "./importer.js";
 export const routes = Router();
@@ -67,7 +68,9 @@ function offerStages(retailer?: string, verified = false): Document[] {
                 { $gt: ["$$o.updated", cutoff] },
                 { $isNumber: "$$o.price" },
                 { $gt: ["$$o.price", 0] },
-                ...(retailer ? [{ $eq: ["$$o.store.name", retailer] }] : []),
+                ...(retailer
+                  ? [{ $in: ["$$o.store.name", sellerNames(retailer)] }]
+                  : []),
                 ...(verified
                   ? [{ $eq: [{ $type: "$$o.url" }, "string"] }]
                   : []),
@@ -108,7 +111,9 @@ export async function budgetShelves() {
         $match: {
           "offers.0.available": { $ne: false },
           price: { $lt: 1999 },
-          "offers.0.store.name": { $in: stores.map((s) => s.name) },
+          "offers.0.store.name": {
+            $in: stores.flatMap((s) => sellerNames(s.name)),
+          },
         },
       },
       { $sort: { reviews: -1, rating: -1, id: 1 } },
@@ -161,7 +166,7 @@ export async function list(params: unknown, deals = false) {
     else if (!essentials.includes(f.category)) where.category = { $in: [] };
   }
   if (f.rating) where.rating = { $gte: f.rating };
-  if (f.retailer) where["offers.store.name"] = f.retailer;
+  if (f.retailer) where["offers.store.name"] = { $in: sellerNames(f.retailer) };
   const pipeline: Document[] = [
     { $match: where },
     ...offerStages(f.retailer, !!f.verified),
@@ -199,7 +204,7 @@ export async function list(params: unknown, deals = false) {
               $size: {
                 $setIntersection: [
                   "$offers.store.name",
-                  ["Amazon India", "Flipkart"],
+                  stores.flatMap((s) => sellerNames(s.name)),
                 ],
               },
             },
@@ -378,6 +383,9 @@ routes.use(
       throw new Problem("Invalid admin token.", 401);
     next();
   },
+);
+routes.post("/admin/products/feed", async (req, res) =>
+  res.json(await importFeed(req.body)),
 );
 routes.get("/admin/api-usage", async (_req, res) => res.json(await stats()));
 for (const mode of ["import", "refresh"] as const)

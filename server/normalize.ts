@@ -1,6 +1,6 @@
 import { parseINR } from "../src/utils/price.js";
 import { createHash } from "node:crypto";
-import { stores } from "../src/data/catalog.js";
+import { stores, seller } from "../src/data/catalog.js";
 import type { Product, RetailerOffer } from "../src/types/index.js";
 import { supported } from "./queries.js";
 export type Row = Record<string, unknown>;
@@ -28,7 +28,15 @@ export function retailer(link: string) {
   if (!URL.canParse(link)) return;
   const u = new URL(link);
   if (u.protocol !== "https:" || u.username || u.password || u.port) return;
-  const i = ["amazon.in", "flipkart.com", "croma.com"].findIndex((domain) =>
+  const i = [
+    "amazon.in",
+    "flipkart.com",
+    "croma.com",
+    "meesho.com",
+    "shopsy.in",
+    "jiomart.com",
+    "reliancedigital.in",
+  ].findIndex((domain) =>
     [domain, "www." + domain, "m." + domain].includes(u.hostname),
   );
   if (i < 0) return;
@@ -37,17 +45,22 @@ export function retailer(link: string) {
       /\/(?:dp|gp\/product|gp\/aw\/d)\/([a-z0-9]{10})(?:\/|$)/i,
       /\/p\/(itm[a-z0-9]+)(?:\/|$)/i,
       /\/p\/(\d+)(?:\/|$)/i,
+      /\/p\/([a-z0-9]+)\/?$/i,
+      /\/p\/(itm[a-z0-9]+)\/?$/i,
+      /^\/p\/[^/]+\/[^/]+\/(\d+)\/?$/i,
+      /\/p\/(\d+)\/?$/i,
     ][i],
   )?.[1];
   if (!sku) return;
   const pid = u.searchParams.get("pid");
   u.search = "";
   u.hash = "";
-  if (i === 1 && pid && /^[\w-]+$/.test(pid)) u.searchParams.set("pid", pid);
+  if ((i === 1 || i === 4) && pid && /^[\w-]+$/.test(pid))
+    u.searchParams.set("pid", pid);
   return {
     store: stores[i],
     url: u.href,
-    ref: i + ":" + sku + ":" + (i === 1 ? (pid ?? "") : ""),
+    ref: i + ":" + sku + ":" + (i === 1 || i === 4 ? (pid ?? "") : ""),
   };
 }
 export type Candidate = Omit<
@@ -75,13 +88,7 @@ export function normalize(
   const source = str(row.source);
   const google = str(row.product_link);
   const id = str(row.product_id);
-  const canonicalStore = /^amazon(?:\.in| india)?$/i.test(source)
-    ? stores[0]
-    : /^flipkart(?:\.com)?$/i.test(source)
-      ? stores[1]
-      : /^croma(?:\.com)?$/i.test(source)
-        ? stores[2]
-        : { name: source };
+  const canonicalStore = { name: seller(source) };
   const dest =
     direct ??
     (discovery &&
@@ -140,7 +147,7 @@ export function normalize(
     price,
     mrp,
     discount,
-    available: direct ? available : null,
+    available: direct || available === false ? available : null,
     ...(!direct ? { shoppingUrl: google } : {}),
     affiliate: null,
     currency: "INR",
@@ -224,6 +231,10 @@ export function normalize(
       "model_number",
     ].map((k) => JSON.stringify(row[k] ?? null)),
   ];
+  if (!direct)
+    offer.matchId = digest(
+      JSON.stringify([category, ...identity, str(row.gtin)]),
+    );
   // Keep one discovery card per exact title. A seller change is not evidence of identical variants.
   const key = !direct
     ? digest("listing:" + label)
@@ -255,8 +266,9 @@ export function ranked(offers: RetailerOffer[]) {
   const weight = (v: boolean | null) => (v === true ? 0 : v === null ? 1 : 2);
   return offers.sort(
     (a, b) =>
-      Number(!!b.url) - Number(!!a.url) ||
+      Number(a.available === false) - Number(b.available === false) ||
+      a.price - b.price ||
       weight(a.available) - weight(b.available) ||
-      a.price - b.price,
+      Number(!!b.url) - Number(!!a.url),
   );
 }

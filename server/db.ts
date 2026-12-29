@@ -1,3 +1,4 @@
+import { seller } from "../src/data/catalog.js";
 import "./config.js";
 import { MongoClient } from "mongodb";
 import { getCACertificates } from "node:tls";
@@ -52,18 +53,17 @@ export async function init() {
   await notices.createIndex({ owner: 1, time: -1 });
 }
 export async function checkAlerts(p: Product, owner?: string) {
-  if (
-    !p.source ||
-    !p.offers[0].available ||
-    Date.parse(p.offers[0].updated) < Date.now() - 86400000
-  )
-    return;
+  const confirmed = p.offers.find(
+    (o) =>
+      o.available === true && Date.parse(o.updated) >= Date.now() - 86400000,
+  );
+  if (!confirmed) return;
   const match = { id: p.id, enabled: true };
   const scope = owner ? { _id: owner } : {};
   await profiles.updateMany(
     {
       ...scope,
-      alerts: { $elemMatch: { ...match, target: { $lt: p.price } } },
+      alerts: { $elemMatch: { ...match, target: { $lt: confirmed.price } } },
     },
     { $set: { "alerts.$.triggered": false } },
   );
@@ -71,7 +71,7 @@ export async function checkAlerts(p: Product, owner?: string) {
     alerts: {
       $elemMatch: {
         ...match,
-        target: { $gte: p.price },
+        target: { $gte: confirmed.price },
         triggered: { $ne: true },
       },
     },
@@ -85,7 +85,7 @@ export async function checkAlerts(p: Product, owner?: string) {
       await notices.insertOne({
         owner: user._id,
         product: p.id,
-        price: p.price,
+        price: confirmed.price,
         target: fired.alerts.find((a) => a.id === p.id)!.target,
         time: new Date(),
       });
@@ -99,7 +99,11 @@ export const active = () => ({
 });
 export function publicItem(p: Product): Product {
   const cutoff = new Date(Date.now() - config.retention).toISOString();
-  const offers = ranked(p.offers.filter((o) => o.updated > cutoff));
+  const offers = ranked(
+    p.offers
+      .filter((o) => o.updated > cutoff)
+      .map((o) => ({ ...o, store: { name: seller(o.store.name) } })),
+  );
   const { price, mrp, discount } = offers[0] ?? p;
   const {
     source,
@@ -155,17 +159,26 @@ export async function record(p: Candidate) {
   const offer = p.offers[0],
     now = offer.updated;
   const existing = prev && prev.expires > new Date() ? publicItem(prev) : null;
+  // A discovery title alone is insufficient for a seller comparison.
+  const compatible =
+    offer.url ||
+    (existing?.externalId === p.externalId &&
+      existing.category === p.category &&
+      existing.offers.every(
+        (o) =>
+          o.feed ||
+          o.matchId === offer.matchId ||
+          (!o.matchId && o.store.name === offer.store.name),
+      ));
+  if (existing && !compatible) return null;
   const offers = ranked([
-    ...(offer.url ? (existing?.offers ?? []) : []).filter(
+    ...(compatible ? (existing?.offers ?? []) : []).filter(
       (o) => o.store.name !== offer.store.name,
     ),
     offer,
   ]);
   const { price, mrp, discount } = offers[0];
-  const sameListing =
-    offer.url ||
-    (existing?.externalId === p.externalId &&
-      existing.offers[0]?.store.name === offer.store.name);
+  const sameListing = compatible;
   const history = (sameListing ? (existing?.history ?? []) : []).filter(
     (h) => h.date !== now,
   );

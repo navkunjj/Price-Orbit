@@ -254,28 +254,17 @@ export type Job = {
 export async function run(job: Job, provider: Provider = serp) {
   const reason = configuration();
   if (reason) throw new Problem(reason, 409);
-  const owner = randomUUID(),
-    mode = job.mode;
-  const lease = () => new Date(Date.now() + 120000);
-  try {
-    await locks.updateOne(
-      { _id: "catalog", until: { $lte: new Date() } },
-      { $set: { owner, until: lease() } },
-      { upsert: true },
-    );
-  } catch {
-    throw new Problem("A catalog job is already running.", 409);
-  }
-  const result = {
-    mode,
-    started: new Date(),
-    calls: 0,
-    stored: 0,
-    skipped: 0,
-    error: null as string | null,
-  };
-  const seen = new Set<string>();
-  try {
+  return withCatalogLock(async (owner, lease) => {
+    const mode = job.mode;
+    const result = {
+      mode,
+      started: new Date(),
+      calls: 0,
+      stored: 0,
+      skipped: 0,
+      error: null as string | null,
+    };
+    const seen = new Set<string>();
     const { insertedId } = await jobs.insertOne({ ...result });
     try {
       let currentCategory = "";
@@ -467,7 +456,10 @@ export async function run(job: Job, provider: Provider = serp) {
             result.skipped++;
             return false;
           }
-          await record(item);
+          if (!(await record(item))) {
+            result.skipped++;
+            return false;
+          }
           result.stored++;
           return true;
         }
@@ -475,7 +467,7 @@ export async function run(job: Job, provider: Provider = serp) {
         if (discovery) {
           // Deduplicate the page before concurrent writes. Process each key's offers in order.
           const groups = new Map<string, Row[]>();
-          const seenListings = new Set<string>();
+          const seenListings = new Map<string, string>();
           const listed = await inventory
             .find(
               {
@@ -500,16 +492,27 @@ export async function run(job: Job, provider: Provider = serp) {
             if (!item.offers[0].url) {
               const previous = known.get(item.externalId);
               if (
-                seenListings.has(item.externalId) ||
+                (seenListings.has(item.externalId) &&
+                  seenListings.get(item.externalId) !== item.key) ||
                 (previous && previous !== item.key)
               ) {
                 result.skipped++;
                 continue;
               }
             }
-            seenListings.add(item.externalId);
+            seenListings.set(item.externalId, item.key);
             const group = groups.get(item.key) ?? [];
-            if (!group.length || item.offers[0].url) group.push(row);
+            const existing = group.findIndex(
+              (r) =>
+                normalize(r, category, date, true, limit)?.offers[0].store
+                  .name === item.offers[0].store.name,
+            );
+            if (existing === -1) group.push(row);
+            else if (
+              item.price <
+              normalize(group[existing], category, date, true, limit)!.price
+            )
+              group[existing] = row;
             groups.set(item.key, group);
           }
           const batches = Array.from(groups.values());
@@ -581,6 +584,24 @@ export async function run(job: Job, provider: Provider = serp) {
         { $set: { ...result, finished: new Date() } },
       );
     }
+  });
+}
+export async function withCatalogLock<T>(
+  work: (owner: string, lease: () => Date) => Promise<T>,
+) {
+  const owner = randomUUID();
+  const lease = () => new Date(Date.now() + 120000);
+  try {
+    await locks.updateOne(
+      { _id: "catalog", until: { $lte: new Date() } },
+      { $set: { owner, until: lease() } },
+      { upsert: true },
+    );
+  } catch {
+    throw new Problem("A catalog job is already running.", 409);
+  }
+  try {
+    return await work(owner, lease);
   } finally {
     await locks.deleteOne({ _id: "catalog", owner });
   }

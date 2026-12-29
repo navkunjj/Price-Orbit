@@ -1,3 +1,4 @@
+import { readFeed, template } from "@/utils/feed";
 import { useState } from "react";
 import axios from "axios";
 import { categories } from "@/data/catalog";
@@ -104,6 +105,43 @@ export default function Admin() {
       toggle(false);
     }
   }
+  async function upload(file: File) {
+    toggle(true);
+    let stored = 0;
+    const skipped: number[] = [];
+    try {
+      if (file.size > 1500000) throw Error("Choose a CSV smaller than 1.5 MB.");
+      const rows = readFeed(await file.text());
+      for (let start = 0; start < rows.length; start += 10) {
+        say("Importing offers · " + start + " of " + rows.length);
+        const r = await api.post<{ stored: number; rejected: number[] }>(
+          "/admin/products/feed",
+          rows.slice(start, start + 10),
+          { headers, timeout: 90000 },
+        );
+        stored += r.data.stored;
+        skipped.push(...r.data.rejected.map((n) => n + start + 2));
+      }
+      say(
+        stored +
+          " offers imported · 0 searches" +
+          (skipped.length ? ". Check CSV lines " + skipped.join(", ") : ""),
+      );
+      await Promise.all([sync(), status()]);
+    } catch (e) {
+      say(
+        stored +
+          " offers imported. " +
+          (axios.isAxiosError(e)
+            ? e.response?.data?.error || "Check the feed and connection."
+            : e instanceof Error
+              ? e.message
+              : "Invalid CSV."),
+      );
+    } finally {
+      toggle(false);
+    }
+  }
   const u = data?.usage;
   return (
     <section className="admin">
@@ -157,6 +195,59 @@ export default function Admin() {
               {data.configuration}
             </p>
           )}
+          <div className="panel space-y-2">
+            <h3>Import retailer prices from CSV</h3>
+            <p>
+              Use a current, authorized feed. No SerpApi searches. Up to 200
+              rows per file.
+            </p>
+            <a
+              className="more"
+              href={
+                "data:text/csv;charset=utf-8," +
+                encodeURIComponent(template + "\n")
+              }
+              download="price-orbit-offers.csv"
+            >
+              Download CSV template ↓
+            </a>
+            <details>
+              <summary>How to match offers</summary>
+              <p>
+                For an existing product, copy its catalogId, exact title and
+                category from the search below. Check that the model, colour,
+                size and pack match. For a new product, leave catalogId blank
+                and supply a unique variantSku shared only by identical offers.
+              </p>
+              <p>
+                Use INR prices and direct product URLs from Amazon India,
+                Flipkart, Croma, Meesho, Shopsy, JioMart or Reliance Digital.
+                Use in, out or unknown for stock. An HTTPS image is optional.
+                Upload again to refresh prices.
+              </p>
+              <p>Categories · {categories.join(", ")}</p>
+            </details>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const file = new FormData(e.currentTarget).get("feed");
+                if (file instanceof File) upload(file);
+              }}
+              className="flex gap-2 flex-wrap"
+            >
+              <input
+                aria-label="Retailer CSV"
+                required
+                type="file"
+                accept=".csv,text/csv"
+                name="feed"
+                style={{ maxWidth: "100%" }}
+              />
+              <button className="primary" disabled={busy}>
+                Import CSV
+              </button>
+            </form>
+          </div>
           {data.dailyImport && (
             <div className="panel space-y-2">
               <h3>
@@ -294,7 +385,7 @@ export default function Admin() {
                       )
                     }
                   />
-                  {p.name}
+                  {p.id} · {p.category} · {p.name}
                 </label>
               ))}
               <button

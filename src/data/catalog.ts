@@ -30,9 +30,33 @@ export const categories = [
   "USB cables",
   "LED desk lamps",
 ];
-export const stores = ["Amazon India", "Flipkart", "Croma"].map((name) => ({
-  name,
-}));
+const marketplaces = [
+  ["Amazon India", "Amazon", "Amazon.in"],
+  ["Flipkart", "Flipkart.com"],
+  ["Croma", "Croma.com"],
+  ["Meesho", "Meesho.com", "meesho.com"],
+  [
+    "Shopsy",
+    "Shopsy By Flipkart",
+    "Shopsy by Flipkart",
+    "Shopsy.in",
+    "shopsy.in",
+  ],
+  ["JioMart", "JioMart Electronic", "JioMart Grocery", "JioMart.com"],
+  ["Reliance Digital", "reliancedigital.in"],
+  ["Tata CLiQ", "Tata CLiQ Jewellery", "Tata CLiQ - Fashion", "TataCLiQ"],
+  ["Myntra", "Myntra.com"],
+];
+export const stores = marketplaces.map(([name]) => ({ name }));
+export function seller(name: string) {
+  return (
+    marketplaces.find((group) =>
+      group.some((n) => n.toLowerCase() === name.toLowerCase()),
+    )?.[0] ?? name
+  );
+}
+export const sellerNames = (name: string) =>
+  marketplaces.find((group) => group[0] === name) ?? [name];
 export const collections = [
   {
     title: "Budget YouTube Setup",

@@ -47,34 +47,59 @@ export function Actions({ p }: Props) {
           Icon: GitCompareArrows,
           label: "Compare",
         },
-      ]
-        .filter(
-          (action) => action.label !== "Compare" || p.offers.some((o) => o.url),
-        )
-        .map(({ list, set, Icon, label }) => {
-          const on = list.includes(p.id),
-            full = label === "Compare" && !on && list.length >= 4;
-          return (
-            <motion.button
-              key={label}
-              className="circle"
-              disabled={full}
-              title={full ? "Remove an item to compare another" : label}
-              aria-label={label + " " + p.name}
-              aria-pressed={on}
-              whileTap={{ scale: 0.8 }}
-              onClick={() =>
-                set(on ? list.filter((id) => id !== p.id) : [...list, p.id])
-              }
-            >
-              <Icon
-                size={18}
-                fill={on && label === "Wishlist" ? "currentColor" : "none"}
-              />
-            </motion.button>
-          );
-        })}
+      ].map(({ list, set, Icon, label }) => {
+        const on = list.includes(p.id),
+          full = label === "Compare" && !on && list.length >= 4;
+        return (
+          <motion.button
+            key={label}
+            className="circle"
+            disabled={full}
+            title={full ? "Remove an item to compare another" : label}
+            aria-label={label + " " + p.name}
+            aria-pressed={on}
+            whileTap={{ scale: 0.8 }}
+            onClick={() =>
+              set(on ? list.filter((id) => id !== p.id) : [...list, p.id])
+            }
+          >
+            <Icon
+              size={18}
+              fill={on && label === "Wishlist" ? "currentColor" : "none"}
+            />
+          </motion.button>
+        );
+      })}
     </>
+  );
+}
+export function BestSeller({ p }: Props) {
+  const usable = p.offers
+    .filter((o) => o.available !== false)
+    .sort((a, b) => a.price - b.price);
+  const first = usable[0];
+  if (!first) return null;
+  const winners = usable.filter((o) => o.price === first.price);
+  const multiple = usable.length > 1;
+  const gap = multiple ? usable[1].price - first.price : 0;
+  return (
+    <div className="bestSeller">
+      <strong>
+        {multiple
+          ? winners.length > 1
+            ? "Joint lowest"
+            : "Lowest listed"
+          : "Listed"}{" "}
+        on {winners.map((o) => o.store.name).join(" · ")}
+        {first.price !== p.price ? " · " + money(first.price) : ""}
+      </strong>
+      {gap > 0 && (
+        <small>
+          {money(gap)} below {usable[1].store.name}
+          {first.available === null ? " · Check stock" : ""}
+        </small>
+      )}
+    </div>
   );
 }
 export function Price({ p }: Props) {
@@ -128,6 +153,7 @@ export function Card({ p }: Props) {
             <Link to={"/product/" + p.id}>{p.name}</Link>
           </h3>
           <Price p={p} />
+          <BestSeller p={p} />
           {!p.offers[0].url ? (
             <small>Google Shopping · Confirm price with seller</small>
           ) : (
@@ -140,11 +166,11 @@ export function Card({ p }: Props) {
             )
           )}
           <Reviews p={p} />
-          <p>{p.offers.map((o) => o.store.name).join(" · ")}</p>
+
           <Link className="more" to={"/product/" + p.id}>
             View Product <ArrowUpRight size={16} />
           </Link>
-          {p.offers.filter((o) => o.url).length > 1 && (
+          {p.offers.length > 1 && (
             <Link to={"/product/" + p.id + "#offers"} className="more">
               Compare Prices
             </Link>
@@ -225,6 +251,7 @@ export function Dialogs() {
       <MorphingDialog title={p.name} close={close}>
         <Photo p={p} />
         <Price p={p} />
+        <BestSeller p={p} />
         {!p.offers[0].url ? (
           <small>Google Shopping · {p.offers[0].store.name}</small>
         ) : (
@@ -240,7 +267,7 @@ export function Dialogs() {
         <p>{p.description} Check latest availability at the retailer. </p>
         <div className="flex gap-2 flex-wrap">
           <Actions p={p} />
-          {p.offers[0].url && (
+          {p.offers.some((o) => o.url) && (
             <button aria-label="Set alert" onClick={() => edit(p)}>
               <Bell />
             </button>

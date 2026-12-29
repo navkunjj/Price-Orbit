@@ -13,7 +13,13 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { useShop } from "@/context/Shop";
-import { Actions, Grid, Photo, Price } from "@/components/products/Cards";
+import {
+  Actions,
+  Grid,
+  Photo,
+  Price,
+  BestSeller,
+} from "@/components/products/Cards";
 import { Kits } from "@/components/creators/Kits";
 import { categories, collections } from "@/data/catalog";
 import { purchase } from "@/services/catalog";
@@ -56,6 +62,11 @@ export default function Details() {
     ) : (
       <div className="skeleton">Loading product…</div>
     );
+  const sorted = [...p.offers].sort(
+    (a, b) =>
+      Number(a.available === false) - Number(b.available === false) ||
+      a.price - b.price,
+  );
   const prices = p.history.map((h) => h.price),
     kits = collections.flatMap((c, i) =>
       c.groups.includes(categories.indexOf(p.category)) ? [i] : [],
@@ -100,6 +111,7 @@ export default function Details() {
           <h1>{p.name}</h1>
           <p>{p.description}</p>
           <Price p={p} />
+          <BestSeller p={p} />
           <p className="green">
             {p.offers[0].available === true
               ? "Lowest confirmed in-stock price"
@@ -109,7 +121,7 @@ export default function Details() {
             · {new Date(p.offers[0].updated).toLocaleString("en-IN")}{" "}
           </p>
           <div className="flex gap-2">
-            {p.offers[0].url && (
+            {p.offers.some((o) => o.url) && (
               <button className="primary" onClick={() => edit(p)}>
                 {alerts.some((a) => a.id === p.id)
                   ? "Edit price alert"
@@ -129,26 +141,41 @@ export default function Details() {
         </div>
       </div>
       <h2 id="offers">
-        {p.offers[0].url ? "Compare prices" : "Google Shopping listing"}
+        {p.offers.length > 1 || p.offers.some((o) => o.url)
+          ? "Compare prices"
+          : "Google Shopping listing"}
       </h2>
       <p>
         {p.offers[0].url
           ? "Final prices may vary. Check the exact variant and price at the retailer. We may earn a commission from affiliate links."
           : "This price comes from Google Shopping. A direct retailer link and stock confirmation are unavailable."}
       </p>
-      {p.offers.map((o) => (
+      <p>
+        Prices exclude any extra delivery fees or coupons. Confirm availability
+        and the exact variant before ordering.
+      </p>
+      {sorted.map((o) => (
         <div className="row panel flex-wrap" key={o.store.name}>
           <div>
             <h3>{o.store.name}</h3>
+            {o.available !== false &&
+              o.price === sorted[0].price &&
+              sorted.filter((x) => x.available !== false).length > 1 && (
+                <strong className="green">Lowest listed price</strong>
+              )}
+            {o.feed && <small>Supplier feed</small>}
             <p>Updated {new Date(o.updated).toLocaleString("en-IN")}</p>
           </div>
           <b>
             {money(o.price)}{" "}
-            {o.available && o.price === p.price && (
-              <span className="green"> · Lowest in stock</span>
-            )}
+            {o.available &&
+              o.price === sorted.find((x) => x.available === true)?.price && (
+                <span className="green"> · Lowest in stock</span>
+              )}
           </b>
-          {!o.url ? (
+          {!o.url && o.available === false ? (
+            <span>Out of stock</span>
+          ) : !o.url ? (
             o.shoppingUrl && (
               <a
                 className="more"

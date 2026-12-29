@@ -332,6 +332,10 @@ const rotation = [
 ];
 // A query's ceiling is checked against each returned offer, including enriched offers.
 const budget: [string, string, number][] = [
+  ["Digital watches", "Meesho digital watches", 400],
+  ["Mobile accessories", "Shopsy Flipkart mobile phone stand", 299],
+  ["Wired earphones", "Meesho wired earphones", 299],
+  ["Mouse", "Shopsy Portronics wired mouse", 499],
   ["Digital watches", "Digital watches", 400],
   ["Analog watches", "Analog watches", 300],
   ["Wired earphones", "Wired earphones", 300],

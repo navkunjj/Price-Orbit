@@ -1,3 +1,4 @@
+import { seller, stores } from "../src/data/catalog.js";
 import axios from "axios";
 import { Agent } from "node:https";
 import { getCACertificates } from "node:tls";
@@ -69,11 +70,7 @@ export function shoppingRows(data: Row) {
   ].filter((item) => !item.second_hand_condition);
 }
 export function priority(row: Row) {
-  return /^(amazon(?:\.in| india)?|flipkart(?:\.com)?|croma(?:\.com)?)$/i.test(
-    str(row.source),
-  )
-    ? 1
-    : 0;
+  return Number(stores.some((s) => s.name === seller(str(row.source))));
 }
 export function storeRows(data: Row, parent: Row) {
   const product = object(data.product_results);
