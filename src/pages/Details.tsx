@@ -1,3 +1,4 @@
+import { ProductLoader } from "@/components/products/ProductLoader";
 import { Reviews } from "@/components/products/Reviews";
 import { api } from "@/services/catalog";
 import type { Product } from "@/types";
@@ -56,12 +57,7 @@ export default function Details() {
   useEffect(() => {
     if (p) view([p.id, ...recent.filter((i) => i !== p.id)].slice(0, 12));
   }, [p?.id]);
-  if (!p)
-    return loaded ? (
-      <Missing />
-    ) : (
-      <div className="skeleton">Loading product…</div>
-    );
+  if (!p) return loaded ? <Missing /> : <ProductLoader compact />;
   const sorted = [...p.offers].sort(
     (a, b) =>
       Number(a.available === false) - Number(b.available === false) ||

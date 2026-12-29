@@ -1,9 +1,9 @@
 import { usePageMetadata } from "@/hooks/usePageMetadata";
 import Admin from "@/pages/Admin";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Link, Routes, Route, useLocation } from "react-router-dom";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { TextScramble } from "@/components/common/Motion";
+import { motion } from "framer-motion";
+import { ProductLoader } from "@/components/products/ProductLoader";
 import { useShop } from "@/context/Shop";
 import { Header, Logo } from "@/components/layout/Header";
 import { Compare, Tray } from "@/components/comparison/Compare";
@@ -11,47 +11,6 @@ import { Dialogs } from "@/components/products/Cards";
 import Home, { Categories } from "@/pages/Home";
 import { Browse, Creators, Saved, Missing } from "@/pages/Browse";
 const Details = lazy(() => import("@/pages/Details"));
-function Loader() {
-  const reduce = useReducedMotion();
-  const [loading, set] = useState(() => {
-    try {
-      return !reduce && !sessionStorage.getItem("intro");
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    if (!loading) return;
-    sessionStorage.setItem("intro", "1");
-    const t = setTimeout(() => set(false), 1150);
-    return () => clearTimeout(t);
-  }, [loading]);
-  return (
-    <AnimatePresence>
-      {loading && (
-        <motion.div
-          className="loader"
-          role="status"
-          exit={{ opacity: 0, scale: 1.04 }}
-        >
-          <motion.img
-            initial={{ rotate: -50, scale: 0.5, borderRadius: "50%" }}
-            animate={{ rotate: 0, scale: 1, borderRadius: "10%" }}
-            src="/mark.svg"
-            width="58"
-            alt=""
-          />
-          <TextScramble>PikMyGadget</TextScramble>
-          <motion.i
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: 1 }}
-            transition={{ duration: 1 }}
-          />
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
 export default function App() {
   const { pathname } = useLocation(),
     { dark, failed, loaded, items, show, edit, notifications, dismiss, error } =
@@ -65,14 +24,9 @@ export default function App() {
     show(undefined);
     edit(undefined);
   }, [pathname]);
-  const skeleton = (
-    <div className="skeleton" role="status">
-      Loading PikMyGadget…
-    </div>
-  );
+  const skeleton = <ProductLoader />;
   return (
     <>
-      <Loader />
       {error && (
         <div role="alert" className="panel">
           {error}

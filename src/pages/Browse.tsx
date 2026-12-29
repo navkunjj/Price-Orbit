@@ -1,3 +1,4 @@
+import { ProductLoader } from "@/components/products/ProductLoader";
 import { budgets, parseINR } from "@/utils/price";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
@@ -309,9 +310,7 @@ export function Browse({ deals = false }: { deals?: boolean }) {
           {error} <button onClick={reset}>Reset filters</button>
         </div>
       ) : !data ? (
-        <div role="status" className="skeleton">
-          Loading products…
-        </div>
+        <ProductLoader compact />
       ) : (
         <>
           <p>{data.total} products</p>

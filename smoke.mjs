@@ -16,8 +16,32 @@ try {
     await p.locator("section").first().waitFor({ timeout: 10000 });
     await p.waitForTimeout(450);
   };
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  await p.route(
+    "**/api/session**",
+    async (route) => {
+      await pending;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await goto("/");
-  await p.locator(".loader").waitFor({ state: "hidden" });
+  await p.locator(".productLoader").waitFor();
+  assert.equal(await p.locator(".previewCard:visible").count(), 4);
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(
+    await p
+      .locator(".loadingMark img")
+      .evaluate((el) => getComputedStyle(el).animationName),
+    "none",
+  );
+  await p.emulateMedia({ reducedMotion: "no-preference" });
+  release();
+  await p.locator(".productLoader").waitFor({ state: "hidden" });
+
   assert.equal(await p.title(), "PikMyGadget | Discover Tech. Shop Smart.");
   for (const selector of ["header .logo", "footer .logo"])
     assert.equal(await p.locator(selector).textContent(), "PikMyGadget");

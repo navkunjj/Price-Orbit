@@ -22,10 +22,13 @@ export type Props = { p: Product };
 export function Photo({ p }: Props) {
   const [attempt, change] = useState(0);
   const image = p.images[attempt];
+  const [loaded, setLoaded] = useState<string>();
   if (image)
     return (
       <img
-        className="photo real"
+        className={"photo real" + (loaded === image ? " isReady" : "")}
+        onLoad={() => setLoaded(image)}
+        decoding="async"
         alt={p.name}
         src={image}
         referrerPolicy="no-referrer"

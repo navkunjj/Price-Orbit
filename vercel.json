@@ -2,11 +2,100 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "functions": {
-    "api/index.ts": { "maxDuration": 300 }
+    "api/index.ts": {
+      "maxDuration": 300,
+      "includeFiles": "dist/index.html"
+    }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api"
+    },
+    {
+      "source": "/product/:id",
+      "destination": "/api"
+    },
+    {
+      "source": "/explore",
+      "destination": "/pages/explore.html"
+    },
+    {
+      "source": "/deals",
+      "destination": "/pages/deals.html"
+    },
+    {
+      "source": "/categories",
+      "destination": "/pages/categories.html"
+    },
+    {
+      "source": "/creators",
+      "destination": "/pages/creators.html"
+    },
+    {
+      "source": "/creators/:id(\\d+)",
+      "destination": "/pages/creators-:id.html"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ],
-  "crons": [{ "path": "/api/cron/daily", "schedule": "0 4 * * *" }]
+  "crons": [
+    {
+      "path": "/api/cron/daily",
+      "schedule": "0 4 * * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/profile",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/wishlist",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/compare",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/api/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    }
+  ]
 }

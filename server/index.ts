@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { renderPage, sitemap } from "./page.js";
 import { config, Problem } from "./config.js";
 import cors from "cors";
 import { routes } from "./routes.js";
@@ -37,6 +39,43 @@ app.use(
     message: { error: "Request limit reached." },
   }),
 );
+// Public, cacheable pages must not create a visitor session.
+app.get("/sitemap.xml", async (_req, res) => {
+  const products = await inventory
+    .find(active(), { projection: { id: 1, _id: 0 } })
+    .sort({ id: 1 })
+    .toArray();
+  res
+    .set("Cache-Control", "public, max-age=300, s-maxage=1800")
+    .type("application/xml")
+    .send(sitemap(products.map((p) => p.id)));
+});
+let template: string;
+app.get("/product/:id", async (req, res) => {
+  const numeric = /^[1-9][0-9]{0,14}$/.test(req.params.id);
+  const product = numeric
+    ? await inventory.findOne(
+        { ...active(), id: Number(req.params.id) },
+        { projection: { name: 1, category: 1 } },
+      )
+    : null;
+  template ??= readFileSync("dist/index.html", "utf8");
+  res.set(
+    "Content-Security-Policy",
+    "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'",
+  );
+  res.set("Cache-Control", "public, max-age=0, s-maxage=300");
+  if (!product) res.status(404).set("X-Robots-Tag", "noindex");
+  res
+    .type("html")
+    .send(
+      renderPage(
+        template,
+        product ? "/product/" + req.params.id : "/missing",
+        product ?? undefined,
+      ),
+    );
+});
 app.use((req, res, next) => {
   if (
     req.method !== "GET" &&

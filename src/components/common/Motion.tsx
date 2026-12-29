@@ -180,23 +180,23 @@ export function MorphingPopover({ children }: Props) {
   );
 }
 export function AnimatedGroup({ children }: Props) {
+  const reduced = useReducedMotion();
   return (
-    <motion.div
-      className="gridcards"
-      initial="hidden"
-      animate="shown"
-      variants={{ shown: { transition: { staggerChildren: 0.04 } } }}
-    >
-      {Children.map(children, (c) => (
+    <div className="gridcards">
+      {Children.map(children, (c, index) => (
         <motion.div
-          variants={{
-            hidden: { opacity: 0, y: 8 },
-            shown: { opacity: 1, y: 0 },
+          initial={reduced ? false : { opacity: 0, y: 14, scale: 0.985 }}
+          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          viewport={{ once: true, margin: "90px 0px" }}
+          transition={{
+            duration: reduced ? 0 : 0.38,
+            delay: reduced ? 0 : (index % 4) * 0.045,
+            ease: [0.2, 0.75, 0.25, 1],
           }}
         >
           {c}
         </motion.div>
       ))}
-    </motion.div>
+    </div>
   );
 }

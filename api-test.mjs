@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 const base = "http://127.0.0.1:5000/api/";
 const get = (route) => fetch(base + route);
+const sitemap = await fetch(new URL("/sitemap.xml", base));
+assert.match(sitemap.headers.get("content-type"), /application\/xml/);
+assert.equal(sitemap.headers.get("set-cookie"), null);
+const xml = await sitemap.text();
+assert.ok(xml.includes("<loc>https://pikmygadget.vercel.app/</loc>"));
+assert.ok(!xml.includes("/admin"));
 const result = await get("session");
 assert.equal(result.status, 200);
 assert.match(result.headers.get("set-cookie"), /HttpOnly/);

@@ -459,8 +459,7 @@ h3 {
   gap: 5%;
 }
 article,
-.panel,
-.skeleton {
+.panel {
   border: 1px solid var(--line);
   border-radius: 20px;
   overflow: hidden;
@@ -471,9 +470,7 @@ article,
   height: 100%;
   transition: transform 0.25s;
 }
-.spot:hover {
-  transform: translateY(-4px);
-}
+
 .spot:after {
   content: "";
   position: absolute;
@@ -688,8 +685,7 @@ th {
 th .photo {
   width: 120px;
 }
-.progress,
-.loader i {
+.progress {
   height: 4px;
   background: var(--orange);
   transform-origin: left;
@@ -698,25 +694,6 @@ th .photo {
   position: fixed;
   inset: 0 0 auto;
   z-index: 10;
-}
-.loader {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 18px;
-  background: var(--bg);
-  font: 800 34px Manrope;
-}
-.loader i {
-  width: 190px;
-}
-.skeleton {
-  background: var(--soft);
-  padding: 10%;
-  animation: pulse 1s infinite;
 }
 @media (max-width: 1150px) {
   .wrap {
@@ -1044,9 +1021,7 @@ th .photo {
 .filters {
   z-index: 2;
 }
-.loader {
-  pointer-events: none;
-}
+
 .track .featured {
   font-size: 17px;
   letter-spacing: 0;
@@ -1323,4 +1298,231 @@ th .photo {
 .bestSeller small {
   font-size: 12px;
   color: var(--muted);
+}
+
+.initial-page {
+  padding: 4rem 0;
+}
+.productLoader {
+  gap: 0;
+  margin: 0;
+  padding: clamp(30px, 5vw, 68px) 0 38px;
+  text-align: center;
+}
+.productLoader.compact {
+  padding-top: 24px;
+}
+.loadingMark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: auto;
+  width: 76px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--light);
+  box-shadow: 0 0 0 8px var(--soft);
+}
+.loadingMark:after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 3px solid transparent;
+  border-top-color: var(--orange);
+  border-right-color: #ffab84;
+  border-radius: 50%;
+  animation: scan 1.35s linear infinite;
+}
+.loadingMark img {
+  animation: tagBounce 1.85s ease-in-out infinite;
+}
+.loadingLabel {
+  font: 750 19px Manrope;
+  margin: 23px auto 30px;
+  letter-spacing: -0.55px;
+}
+.loadingLabel span {
+  display: inline-flex;
+  gap: 3px;
+  padding-left: 5px;
+}
+.loadingLabel i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--orange);
+  animation: dotWave 1.2s ease-in-out infinite;
+}
+.loadingLabel i:nth-child(2) {
+  animation-delay: 0.13s;
+}
+.loadingLabel i:nth-child(3) {
+  animation-delay: 0.26s;
+}
+.previewCard {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 0 0 20px;
+  background: var(--bg);
+  animation: cardEnter 0.42s ease-out backwards;
+}
+.previewCard > div {
+  height: clamp(100px, 12vw, 180px);
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--muted);
+  margin-bottom: 20px;
+}
+.previewCard svg {
+  opacity: 0.32;
+}
+.previewCard > i {
+  display: block;
+  height: 11px;
+  background: var(--line);
+  margin: 10px 7%;
+  border-radius: 6px;
+}
+.previewCard > i:nth-child(3) {
+  width: 61%;
+}
+.previewCard > i:last-child {
+  width: 36%;
+  height: 18px;
+  background: var(--light);
+  margin-top: 18px;
+}
+.previewCard:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 25%,
+    #ffffff70 48%,
+    transparent 70%
+  );
+  transform: translateX(-100%);
+  animation: shine 1.7s ease-in-out infinite;
+  animation-delay: inherit;
+}
+.dark .previewCard:after {
+  opacity: 0.13;
+}
+@media (min-width: 741px) and (max-width: 990px) {
+  .previewCard:nth-child(4) {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .loadingMark {
+    width: 58px;
+  }
+  .loadingMark img {
+    width: 32px;
+  }
+  .loadingLabel {
+    font-size: 16px;
+  }
+  .previewCard {
+    border-radius: 15px;
+    padding-bottom: 8px;
+  }
+}
+@keyframes scan {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes tagBounce {
+  0%,
+  100% {
+    transform: translateY(1px) rotate(6deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(-9deg);
+  }
+}
+@keyframes dotWave {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.55;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+@keyframes shine {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.spot article {
+  transition:
+    border-color 0.25s,
+    box-shadow 0.3s;
+}
+.picture .real {
+  transition:
+    opacity 0.28s,
+    transform 0.45s cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+.picture .real:not(.isReady) {
+  opacity: 0;
+}
+.actions .circle {
+  transition:
+    background 0.18s,
+    color 0.18s,
+    transform 0.18s;
+}
+.actions .circle:active {
+  transform: scale(0.88);
+}
+.actions .circle[aria-pressed="true"] svg {
+  animation: favoritePop 0.34s ease-out;
+}
+@keyframes favoritePop {
+  45% {
+    transform: scale(1.25) rotate(-7deg);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .spot:hover {
+    transform: translateY(-5px);
+  }
+  .spot:hover article,
+  .spot:focus-within article {
+    border-color: #ff562766;
+    box-shadow: 0 14px 32px #27130d12;
+  }
+  .spot:hover .picture .real {
+    transform: scale(1.055);
+  }
+  .actions .circle:hover {
+    color: var(--accent);
+    background: var(--light);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spot:hover,
+  .spot:hover .picture .real,
+  .actions .circle:active {
+    transform: none;
+  }
+  .previewCard:after {
+    display: none;
+  }
 }
