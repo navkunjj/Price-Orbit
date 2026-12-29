@@ -14,6 +14,7 @@ const { items } = await result.json();
 const updates = await get("session?mode=updates");
 assert.equal(updates.headers.get("cache-control"), "no-store");
 assert.deepEqual(await updates.json(), {
+  user: null,
   items: [],
   notifications: [],
   profile: null,

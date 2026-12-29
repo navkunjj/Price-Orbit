@@ -28,6 +28,9 @@ export const sections: Record<string, [string, string]> = {
   ),
 };
 const personal: Record<string, string> = {
+  "/login": "Log in",
+  "/register": "Create account",
+  "/logout": "Log out",
   "/admin": "Catalog admin",
   "/profile": "Your profile",
   "/wishlist": "Wishlist",

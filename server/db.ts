@@ -26,7 +26,7 @@ export const profiles = db.collection<{
   _id: string;
   saved: number[];
   alerts: PriceAlert[];
-  expires: Date;
+  expires?: Date;
 }>("shoppingProfiles");
 export const notices = db.collection<{
   owner: string;

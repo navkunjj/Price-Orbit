@@ -1526,3 +1526,111 @@ th .photo {
     display: none;
   }
 }
+
+nav .mobileAccount {
+  display: none;
+}
+@media (max-width: 370px) {
+  nav.expanded .mobileAccount {
+    display: flex;
+  }
+}
+.accountBox {
+  width: min(100%, 456px);
+  margin: clamp(24px, 5vw, 72px) auto;
+  padding: clamp(22px, 4vw, 40px);
+  text-align: center;
+  gap: 14px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: linear-gradient(165deg, var(--light), var(--bg) 34%);
+  box-shadow: 0 16px 55px #2512040a;
+}
+.accountIcon {
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  width: 62px;
+  height: 62px;
+  border: 1px solid var(--line);
+  border-radius: 21px;
+  color: var(--accent);
+  font-size: 26px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.accountBox .accountIcon {
+  margin: auto;
+  box-shadow: 0 6px 22px #e7571b14;
+}
+.accountBox h1,
+.profileName h1 {
+  font-size: clamp(26px, 3vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.accountBox p,
+.profileName p,
+.accountForm small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.accountBox a,
+.accountForm [role="alert"] {
+  color: var(--accent);
+  font-weight: 650;
+}
+.accountForm {
+  display: grid;
+  gap: 17px;
+  text-align: left;
+  margin: 10px 0;
+}
+.accountForm label {
+  font-weight: 600;
+}
+.accountForm input:not([type="checkbox"]) {
+  width: 100%;
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--bg);
+  font-size: 16px;
+  font-weight: 400;
+  margin: 6px 0 2px;
+  outline-color: var(--orange);
+}
+.accountForm input[type="checkbox"] {
+  accent-color: var(--orange);
+}
+.passwordField {
+  position: relative;
+}
+.passwordField button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  padding: 0 14px;
+  color: var(--muted);
+}
+.accountForm .passwordField input:not([type="checkbox"]) {
+  padding-right: 50px;
+}
+.profileHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  background: linear-gradient(115deg, var(--light), var(--soft));
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: clamp(18px, 3vw, 36px);
+}
+.profileName {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

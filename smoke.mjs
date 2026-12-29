@@ -62,7 +62,9 @@ try {
   assert.equal(new URL(p.url()).searchParams.get("under"), "299");
   await p.getByText("Custom price range", { exact: false }).click();
   await p.getByLabel("Minimum price (₹)").fill("₹100");
+  await p.waitForURL((url) => url.searchParams.get("min") === "₹100");
   await p.getByLabel("Maximum price (₹)").fill("1,999");
+  await p.waitForURL((url) => url.searchParams.get("max") === "1,999");
   await p.getByLabel("Maximum price slider").press("ArrowLeft");
   assert.equal(new URL(p.url()).searchParams.get("max"), "1998");
   await p.getByLabel("Sort by").selectOption("Highest Rated");
@@ -81,6 +83,9 @@ try {
     "/compare",
     "/wishlist",
     "/profile",
+    "/login",
+    "/register",
+    "/logout",
     "/admin",
     "/bad",
   ]) {

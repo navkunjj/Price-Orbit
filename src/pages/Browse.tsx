@@ -1,3 +1,4 @@
+import { Profile } from "./Account";
 import { ProductLoader } from "@/components/products/ProductLoader";
 import { budgets, parseINR } from "@/utils/price";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -391,25 +392,22 @@ export function Creators() {
   );
 }
 export function Saved({ profile = false }: { profile?: boolean }) {
-  const { alertsDelayed, alerts, setAlerts, pick, saved, recent, edit, view } =
+  const { user, alertsDelayed, alerts, setAlerts, pick, saved, recent, edit } =
     useShop();
   return (
     <section>
-      <h1>{profile ? "Your local profile" : "Wishlist"}</h1>
       {profile ? (
-        <div className="row">
-          <Link className="more" to="/wishlist">
-            {saved.length} saved items →
-          </Link>
-          <button onClick={() => view([])}>Clear viewing history</button>
-        </div>
+        <Profile />
       ) : (
-        <Grid items={pick(saved)} />
+        <>
+          <h1>Wishlist</h1>
+          <Grid items={pick(saved)} />
+        </>
       )}
       <h2>Price alerts ({alerts.length})</h2>
       <p>
-        Targets are saved for this browser. Connected listings trigger in-app
-        notifications.
+        Targets are saved {user ? "to your account" : "for this browser"}.
+        Connected listings trigger in-app notifications.
       </p>
       {alertsDelayed && alerts.some((a) => a.enabled) && (
         <p role="status">

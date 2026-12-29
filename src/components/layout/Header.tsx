@@ -115,7 +115,7 @@ export function Search({ hero = false }: { hero?: boolean }) {
 }
 export function Header() {
   const [open, toggle] = useState(false),
-    { dark, theme, saved } = useShop();
+    { dark, theme, saved, user } = useShop();
   return (
     <header>
       <div className="wrap row">
@@ -138,6 +138,9 @@ export function Header() {
               </NavLink>
             ),
           )}
+          <Link className="mobileAccount" to="/profile">
+            My profile
+          </Link>
           <Search />
         </nav>
         <div className="tools">
@@ -150,7 +153,11 @@ export function Header() {
             {saved.length > 0 && <small>{saved.length}</small>}
           </Link>
           <Link className="avatar" aria-label="Profile" to="/profile">
-            <UserRound size={20} />
+            {user ? (
+              <strong>{Array.from(user.name)[0]?.toUpperCase()}</strong>
+            ) : (
+              <UserRound size={20} />
+            )}
           </Link>
           <button
             aria-label="Menu"

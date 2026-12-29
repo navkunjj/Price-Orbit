@@ -344,6 +344,7 @@ routes.get("/session", async (req, res) => {
       }
     : null;
   const updates = {
+    user: res.locals.user ?? null,
     profile,
     notifications: notifications.filter((n) => visible.has(n.product)),
   };

@@ -1,3 +1,4 @@
+import { account, identify } from "./account.js";
 import { readFileSync } from "node:fs";
 import { renderPage, sitemap } from "./page.js";
 import { config, Problem } from "./config.js";
@@ -107,6 +108,11 @@ app.get("/api/cron/daily", async (req, res) => {
   const result = await dailyImport();
   res.json(result ?? { skipped: true });
 });
+app.use(
+  ["/api/session", "/api/profile", "/api/read", "/api/account"],
+  identify,
+);
+app.use("/api/account", account);
 app.use("/api", routes);
 const id = z.number().int().nonnegative().safe();
 const prefs = z.object({
@@ -153,7 +159,9 @@ app.put("/api/profile", async (req, res) => {
       $set: {
         saved: [...new Set(saved)],
         alerts: state,
-        expires: new Date(Date.now() + 90 * 86400000),
+        ...(res.locals.user
+          ? {}
+          : { expires: new Date(Date.now() + 90 * 86400000) }),
       },
     },
     { upsert: true },

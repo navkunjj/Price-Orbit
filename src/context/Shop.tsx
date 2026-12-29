@@ -11,7 +11,9 @@ import { useStored } from "@/hooks/useStored";
 import type { PriceAlert, Product } from "@/types";
 type Prefs = { saved: number[]; alerts: PriceAlert[] };
 type Notice = { _id: string; product: number; price: number; target: number };
+type User = { username: string; name: string };
 type State = {
+  user: User | null;
   items: Product[];
   configuration: string;
   profile: Prefs | null;
@@ -26,8 +28,10 @@ function useShopState() {
     [notifications, notify] = useState<Notice[]>([]),
     [alertsDelayed, delayAlerts] = useState(false),
     [error, warn] = useState("");
-  const [compared, compare] = useStored<number[]>("compared", []),
-    [recent, view] = useStored<number[]>("recent", []),
+  const [user, setUser] = useState<User | null>(null);
+  const [scope, changeScope] = useStored("historyScope", "");
+  const [compared, compare] = useStored<number[]>(scope + "compared", []),
+    [recent, view] = useStored<number[]>(scope + "recent", []),
     [dark, theme] = useStored("theme", false);
   const [quick, show] = useState<Product>(),
     [target, edit] = useState<Product>();
@@ -41,6 +45,29 @@ function useShopState() {
   }
   const pinned = useRef<number[]>([]);
   pinned.current = [...compared, ...recent];
+  function applyUser(next: User | null) {
+    const key = next ? "user:" + next.username + ":" : "";
+    if (scope !== key) {
+      changeScope(key);
+      try {
+        if (
+          JSON.parse(localStorage.getItem("cp:historyScope") ?? "null") === key
+        ) {
+          location.reload();
+          return false;
+        }
+      } catch {
+        /* storage disabled */
+      }
+      compare([]);
+      view([]);
+    }
+    setUser(next ?? null);
+    return true;
+  }
+  const identity = {
+    headers: { "X-PMG-User": user ? "user:" + user.username : "guest" },
+  };
   async function sync(initial = false) {
     const version = revision.current;
     const ids = [
@@ -51,6 +78,7 @@ function useShopState() {
       .join(",");
     const { data } = await api.get<State>("/session", { params: { ids } });
     if (version !== revision.current) return;
+    if (!applyUser(data.user)) return;
     set(Array.from(new Map(data.items.map((p) => [p.id, p])).values()));
     enable(data.configuration);
     finish(true);
@@ -73,7 +101,7 @@ function useShopState() {
     update(next);
     pending.current = pending.current.then(async () => {
       try {
-        await api.put("/profile", next);
+        await api.put("/profile", next, identity);
 
         if (version === revision.current) {
           warn("");
@@ -91,6 +119,11 @@ function useShopState() {
   }
   useEffect(() => {
     sync(true).catch(() => fail(true));
+    const changed = (e: StorageEvent) => {
+      if (e.key === "cp:historyScope") location.reload();
+    };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
   }, []);
   useEffect(() => {
     if (!loaded) return;
@@ -105,9 +138,10 @@ function useShopState() {
         await pending.current;
         if (stopped || version !== revision.current) return;
         const { data } = await api.get<
-          Pick<State, "profile" | "notifications" | "items">
+          Pick<State, "user" | "profile" | "notifications" | "items">
         >("/session", { params: { mode: "updates" } });
         if (stopped || version !== revision.current) return;
+        if (!applyUser(data.user)) return;
         merge(data.items);
         update(data.profile ?? { saved: [], alerts: [] });
         notify(data.notifications);
@@ -132,7 +166,11 @@ function useShopState() {
   }, [loaded]);
   async function dismiss() {
     try {
-      await api.post("/read", { ids: notifications.map((n) => n._id) });
+      await api.post(
+        "/read",
+        { ids: notifications.map((n) => n._id) },
+        identity,
+      );
       notify([]);
     } catch {
       warn("Could not dismiss alerts.");
@@ -143,6 +181,25 @@ function useShopState() {
   return {
     items,
     failed,
+    user,
+    async account(
+      action: "login" | "register" | "logout" | "name",
+      body: Record<string, unknown>,
+    ) {
+      await pending.current;
+      if (action === "name") {
+        await api.patch("/account/name", body, identity);
+        setUser((old) => old && { ...old, name: String(body.name).trim() });
+        return;
+      }
+      await api.post("/account/" + action, body, identity);
+      const next =
+        action === "logout"
+          ? ""
+          : "user:" + String(body.username).trim().toLowerCase() + ":";
+      changeScope(next);
+      location.replace(action === "logout" ? "/login" : "/profile");
+    },
     pick,
     ...profile,
     save: (saved: number[]) => write({ ...profile, saved }),

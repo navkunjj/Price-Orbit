@@ -1,3 +1,4 @@
+import { Account } from "@/pages/Account";
 import { usePageMetadata } from "@/hooks/usePageMetadata";
 import Admin from "@/pages/Admin";
 import { lazy, Suspense, useEffect } from "react";
@@ -81,6 +82,12 @@ export default function App() {
               <Route path="/product/:id" element={<Details />} />
               <Route path="/compare" element={<Compare />} />
               <Route path="/wishlist" element={<Saved />} />
+              <Route path="/login" element={<Account mode="login" />} />
+              <Route
+                path="/register"
+                element={<Account key="register" mode="register" />}
+              />
+              <Route path="/logout" element={<Account mode="logout" />} />
               <Route path="/profile" element={<Saved profile />} />
               <Route path="*" element={<Missing />} />
             </Routes>
