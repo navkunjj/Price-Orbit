@@ -14,6 +14,15 @@ type Job = {
   calls: number;
 };
 type Stats = {
+  admitad?: {
+    enabled: boolean;
+    stores: {
+      store: string;
+      configured: boolean;
+      last?: { state: string; at: string; stored: number; skipped: number };
+    }[];
+  };
+
   dailyImport?: {
     enabled: boolean;
     budget: number;
@@ -142,6 +151,52 @@ export default function Admin() {
       toggle(false);
     }
   }
+  async function admitad(preview: boolean) {
+    if (
+      !preview &&
+      !window.confirm("Update the catalog from approved Admitad feeds now?")
+    )
+      return;
+    toggle(true);
+    say("");
+    try {
+      const { data: r } = await api.post<{
+        disabled?: boolean;
+        reports?: {
+          store: string;
+          error?: string;
+          eligible: number;
+          stored: number;
+          skipped: number;
+          capped: boolean;
+        }[];
+      }>("/admin/admitad", { preview }, { headers, timeout: 290000 });
+      say(
+        r.disabled
+          ? "Feed imports are disabled."
+          : (r.reports ?? [])
+              .map(
+                (x) =>
+                  x.store +
+                  " — " +
+                  (x.error ||
+                    (preview ? x.eligible + " eligible" : x.stored + " saved") +
+                      ", " +
+                      x.skipped +
+                      " skipped" +
+                      (x.capped ? " (limit reached)" : "")),
+              )
+              .join(" · "),
+      );
+      if (!preview) await Promise.all([sync(), status()]);
+    } catch {
+      say(
+        "Could not complete feed checks. Review server settings and the last run before retrying.",
+      );
+    } finally {
+      toggle(false);
+    }
+  }
   const u = data?.usage;
   return (
     <section className="admin">
@@ -190,6 +245,67 @@ export default function Admin() {
       )}
       {data && u && (
         <>
+          {data.admitad && (
+            <div className="panel space-y-3">
+              <h3>Admitad product feeds</h3>
+              <p>
+                Daily sync {data.admitad.enabled ? "enabled" : "off"} · Up to
+                1,500 eligible listings per store · No SerpApi searches
+              </p>
+              {data.admitad.stores.map((s) => (
+                <p key={s.store}>
+                  <strong>{s.store}</strong> —{" "}
+                  {s.configured
+                    ? "Feed configured"
+                    : "Awaiting private feed URL"}
+                  {s.last &&
+                    " · " +
+                      new Date(s.last.at).toLocaleString("en-IN") +
+                      " · " +
+                      s.last.state +
+                      (s.last.state === "complete"
+                        ? " · " +
+                          s.last.stored +
+                          " saved, " +
+                          s.last.skipped +
+                          " skipped"
+                        : "")}
+                </p>
+              ))}
+              <div className="row flex-wrap">
+                <button
+                  className="outlineBtn"
+                  disabled={
+                    busy || !data.admitad.stores.some((s) => s.configured)
+                  }
+                  onClick={() => admitad(true)}
+                >
+                  Preview feeds
+                </button>
+                <button
+                  className="primary"
+                  disabled={
+                    busy ||
+                    !data.admitad.enabled ||
+                    !data.admitad.stores.some((s) => s.configured)
+                  }
+                  onClick={() => admitad(false)}
+                >
+                  Sync feeds now
+                </button>
+              </div>
+              <details>
+                <summary>Setup instructions</summary>
+                <p>
+                  After approval, export a full UTF-8 CSV with semicolon
+                  separators, INR currency, product names, prices and retailer
+                  links. Set the private feed URLs on the server. Preview before
+                  enabling daily updates. Never paste feed URLs into a public
+                  page.
+                </p>
+              </details>
+            </div>
+          )}
           {data.configuration && (
             <p role="alert" className="panel">
               {data.configuration}

@@ -1,3 +1,4 @@
+import { feedStatus, syncFeeds } from "./admitad.js";
 import { importFeed } from "./feed.js";
 import { Router } from "express";
 import type { Filter, Document } from "mongodb";
@@ -396,7 +397,16 @@ routes.use(
 routes.post("/admin/products/feed", async (req, res) =>
   res.json(await importFeed(req.body)),
 );
-routes.get("/admin/api-usage", async (_req, res) => res.json(await stats()));
+routes.get("/admin/api-usage", async (_req, res) =>
+  res.json({ ...(await stats()), admitad: await feedStatus() }),
+);
+routes.post("/admin/admitad", async (req, res) => {
+  const { preview } = z
+    .object({ preview: z.boolean() })
+    .strict()
+    .parse(req.body);
+  res.json(await syncFeeds(preview));
+});
 for (const mode of ["import", "refresh"] as const)
   routes.post("/admin/products/" + mode, async (req, res) => {
     const input = z

@@ -156,6 +156,22 @@ export async function record(p: Candidate) {
           { $inc: { n: 1 } },
           { upsert: true, returnDocument: "after" },
         );
+  const update = productUpdate(p, prev, prev?.id ?? 10000000 + counter!.n);
+  if (!update) return null;
+  const product = await inventory.findOneAndUpdate({ key: p.key }, update, {
+    upsert: true,
+    returnDocument: "after",
+  });
+  if (product) await checkAlerts(product);
+  return product;
+}
+
+// Single imports and bulk feed refreshes share seller ranking and price history.
+export function productUpdate(
+  p: Candidate,
+  prev: (Product & { expires: Date }) | null,
+  id: number,
+) {
   const offer = p.offers[0],
     now = offer.updated;
   const existing = prev && prev.expires > new Date() ? publicItem(prev) : null;
@@ -183,29 +199,23 @@ export async function record(p: Candidate) {
     (h) => h.date !== now,
   );
   if (offers[0].available !== false) history.push({ date: now, price });
-  const product = await inventory.findOneAndUpdate(
-    { key: p.key },
-    {
-      $set: {
-        ...p,
-        offers,
-        price,
-        mrp,
-        discount,
-        history: history.slice(-720),
-        updatedAt: now,
-        expires: new Date(Date.parse(now) + config.retention),
-      },
-      $setOnInsert: {
-        id: prev?.id ?? 10000000 + counter!.n,
-        views: 0,
-        createdAt: now,
-      },
+  return {
+    $set: {
+      ...p,
+      offers,
+      price,
+      mrp,
+      discount,
+      history: history.slice(-720),
+      updatedAt: now,
+      expires: new Date(Date.parse(now) + config.retention),
     },
-    { upsert: true, returnDocument: "after" },
-  );
-  if (product) await checkAlerts(product);
-  return product;
+    $setOnInsert: {
+      id,
+      views: 0,
+      createdAt: now,
+    },
+  };
 }
 export async function expire() {
   const cutoff = new Date(Date.now() - config.retention).toISOString();

@@ -1,3 +1,4 @@
+import { syncFeeds } from "./admitad.js";
 import { account, identify } from "./account.js";
 import { readFileSync } from "node:fs";
 import { renderPage, sitemap } from "./page.js";
@@ -100,10 +101,16 @@ app.use((req, res, next) => {
   res.locals.owner = createHash("sha256").update(key).digest("hex");
   next();
 });
-app.get("/api/cron/daily", async (req, res) => {
+app.get(["/api/cron/daily", "/api/cron/admitad"], async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.get("authorization") !== "Bearer " + secret)
     return res.sendStatus(401);
+  if (req.path === "/api/cron/admitad") {
+    const result = await syncFeeds(false);
+    return res
+      .status(result.reports?.some((r) => r.error) ? 502 : 200)
+      .json(result);
+  }
   await expire();
   const result = await dailyImport();
   res.json(result ?? { skipped: true });
